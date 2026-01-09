@@ -1,0 +1,391 @@
+# stripe/relationships.yaml
+# Stripe Connect Table Relationships
+# Version: 1.0
+# Last Updated: January 2025
+
+source_system: stripe
+schema_type: connect
+
+# =============================================================================
+# RELATIONSHIPS
+# =============================================================================
+
+relationships:
+
+  # ---------------------------------------------------------------------------
+  # Core Transactions
+  # ---------------------------------------------------------------------------
+  
+  - source_table: connected_account_balance_transactions
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_balance_transactions
+    target_table: connected_account_charges
+    join_column: source_id
+    cardinality: "N:1"
+
+  - source_table: connected_account_charges
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_charges
+    target_table: connected_account_customers
+    join_column: customer_id
+    cardinality: "N:1"
+
+  - source_table: connected_account_payment_intents
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_payment_intents
+    target_table: connected_account_charges
+    join_column: charge_id
+    cardinality: "1:1"
+
+  - source_table: connected_account_refunds
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_refunds
+    target_table: connected_account_charges
+    join_column: charge_id
+    cardinality: "N:1"
+
+  - source_table: connected_account_disputes
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_disputes
+    target_table: connected_account_charges
+    join_column: charge_id
+    cardinality: "N:1"
+
+  - source_table: connected_account_payouts
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: account_debits
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: account_debits
+    target_table: balance_transactions
+    join_column: balance_transaction
+    cardinality: "1:1"
+
+  # ---------------------------------------------------------------------------
+  # Customers
+  # ---------------------------------------------------------------------------
+
+  - source_table: connected_account_customers
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_payment_methods
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_payment_methods
+    target_table: connected_account_customers
+    join_column: customer
+    cardinality: "N:1"
+
+  - source_table: connected_account_bank_accounts
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_bank_accounts
+    target_table: connected_account_customers
+    join_column: customer
+    cardinality: "N:1"
+
+  - source_table: connected_account_cards
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_cards
+    target_table: connected_account_customers
+    join_column: customer
+    cardinality: "N:1"
+
+  - source_table: connected_account_sources
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_sources
+    target_table: connected_account_customers
+    join_column: customer
+    cardinality: "N:1"
+
+  # ---------------------------------------------------------------------------
+  # Payments (Fees)
+  # ---------------------------------------------------------------------------
+
+  - source_table: connected_account_itemized_fees
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_itemized_fees
+    target_table: connected_account_balance_transactions
+    join_column: balance_transaction_id
+    cardinality: "N:1"
+
+  # ---------------------------------------------------------------------------
+  # Catalog (Products & Prices)
+  # ---------------------------------------------------------------------------
+
+  - source_table: connected_account_products
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_prices
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_prices
+    target_table: connected_account_products
+    join_column: product_id
+    cardinality: "N:1"
+
+  # ---------------------------------------------------------------------------
+  # Billing (Subscriptions & Invoices)
+  # ---------------------------------------------------------------------------
+
+  - source_table: connected_account_subscriptions
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_subscriptions
+    target_table: connected_account_customers
+    join_column: customer_id
+    cardinality: "N:1"
+
+  - source_table: connected_account_subscription_items
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_subscription_items
+    target_table: connected_account_subscriptions
+    join_column: subscription
+    cardinality: "N:1"
+
+  - source_table: connected_account_subscription_items
+    target_table: connected_account_prices
+    join_column: price
+    cardinality: "N:1"
+
+  - source_table: connected_account_subscription_items
+    target_table: connected_account_tax_rates
+    join_column: tax_rates
+    cardinality: "N:N"
+
+  - source_table: connected_account_invoices
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_invoices
+    target_table: connected_account_subscriptions
+    join_column: subscription
+    cardinality: "N:1"
+
+  - source_table: connected_account_invoice_items
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_invoice_items
+    target_table: connected_account_invoices
+    join_column: invoice
+    cardinality: "N:1"
+
+  - source_table: connected_account_invoice_items
+    target_table: connected_account_prices
+    join_column: price_id
+    cardinality: "N:1"
+
+  - source_table: connected_account_invoice_items
+    target_table: connected_account_tax_rates
+    join_column: tax_rates
+    cardinality: "N:N"
+
+  # ---------------------------------------------------------------------------
+  # Billing (Coupons, Discounts, Tax)
+  # ---------------------------------------------------------------------------
+
+  - source_table: connected_account_coupons
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_discounts
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_discounts
+    target_table: connected_account_coupons
+    join_column: coupon
+    cardinality: "N:1"
+
+  - source_table: connected_account_discounts
+    target_table: connected_account_invoices
+    join_column: invoice
+    cardinality: "N:1"
+
+  - source_table: connected_account_discounts
+    target_table: connected_account_subscriptions
+    join_column: subscription
+    cardinality: "N:1"
+
+  - source_table: connected_account_tax_rates
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  # ---------------------------------------------------------------------------
+  # Checkout
+  # ---------------------------------------------------------------------------
+
+  - source_table: connected_account_checkout_sessions
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_checkout_sessions
+    target_table: connected_account_customers
+    join_column: customer
+    cardinality: "N:1"
+
+  - source_table: connected_account_checkout_sessions
+    target_table: connected_account_payment_intents
+    join_column: payment_intent
+    cardinality: "1:1"
+
+  - source_table: connected_account_checkout_sessions
+    target_table: connected_account_subscriptions
+    join_column: subscription
+    cardinality: "N:1"
+
+  - source_table: connected_account_checkout_sessions
+    target_table: connected_account_coupons
+    join_column: discounts
+    cardinality: "N:N"
+
+  - source_table: connected_account_checkout_sessions
+    target_table: connected_account_tax_rates
+    join_column: total_details
+    cardinality: "N:N"
+
+  # ---------------------------------------------------------------------------
+  # Platform (Transfers & Application Fees)
+  # ---------------------------------------------------------------------------
+
+  - source_table: transfers
+    target_table: connected_accounts
+    join_column: destination
+    cardinality: "N:1"
+
+  - source_table: application_fees
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: application_fees
+    target_table: transfers
+    join_column: transfer_id
+    cardinality: "N:1"
+
+  # ---------------------------------------------------------------------------
+  # Fraud Prevention (Radar)
+  # ---------------------------------------------------------------------------
+
+  - source_table: connected_account_radar_value_lists
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_radar_outcomes
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_radar_outcomes
+    target_table: connected_account_radar_value_lists
+    join_column: rule_list
+    cardinality: "N:N"
+
+  # ---------------------------------------------------------------------------
+  # Terminal
+  # ---------------------------------------------------------------------------
+
+  - source_table: connected_account_terminal_locations
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_terminal_readers
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_terminal_readers
+    target_table: connected_account_terminal_locations
+    join_column: location
+    cardinality: "N:1"
+
+  # ---------------------------------------------------------------------------
+  # Reporting
+  # ---------------------------------------------------------------------------
+
+  - source_table: connected_account_reporting_report_types
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_reporting_report_runs
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_reporting_report_runs
+    target_table: connected_account_reporting_report_types
+    join_column: report_type
+    cardinality: "N:1"
+
+  # ---------------------------------------------------------------------------
+  # Identity Verification
+  # ---------------------------------------------------------------------------
+
+  - source_table: connected_account_identity_verification_sessions
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_identity_verification_reports
+    target_table: connected_accounts
+    join_column: account
+    cardinality: "N:1"
+
+  - source_table: connected_account_identity_verification_reports
+    target_table: connected_account_identity_verification_sessions
+    join_column: verification_session
+    cardinality: "N:1"

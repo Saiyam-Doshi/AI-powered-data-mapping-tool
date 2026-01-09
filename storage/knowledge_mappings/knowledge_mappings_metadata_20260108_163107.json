@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-01-08T16:31:07.145664",
+  "framework": "knowledge-based-mapping",
+  "source_system": "stripe_connect",
+  "total_tables": 1,
+  "tables_processed": [
+    "daily_payment_aggregates"
+  ],
+  "total_rows": 75,
+  "mapped_columns": 64,
+  "unmapped_columns": 11,
+  "average_confidence": 0.91,
+  "batch_count": 1,
+  "batch_size": 5,
+  "batch_statistics": [
+    {
+      "batch_number": 1,
+      "tables_in_batch": [
+        "daily_payment_aggregates"
+      ],
+      "columns_in_batch": 75,
+      "mappings_found": 75,
+      "tables_mapped": [
+        "daily_payment_aggregates"
+      ],
+      "input_tokens": 14794,
+      "output_tokens": 4177
+    }
+  ],
+  "table_statistics": {
+    "daily_payment_aggregates": {
+      "total_columns": 75,
+      "mapped_count": 64,
+      "unmapped_count": 11,
+      "average_confidence": 0.91,
+      "high_confidence_count": 51,
+      "medium_confidence_count": 7,
+      "low_confidence_count": 6
+    }
+  },
+  "csv_file": "knowledge_mappings_20260108_163107.csv"
+}

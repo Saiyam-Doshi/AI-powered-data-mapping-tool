@@ -1,0 +1,731 @@
+# stripe/mapping-patterns.yaml
+# Proven Field-Level Mappings for AI Context
+# Version: 1.0
+# Last Updated: January 2025
+#
+# This file contains VALIDATED mappings that have been reviewed and approved.
+# AI should use these as authoritative examples when generating new mappings.
+# This file grows over time as more mappings are validated.
+
+source_system: stripe
+target_schema: aris_vsaas
+
+# =============================================================================
+# DAILY PAYMENT AGGREGATES MAPPINGS
+# =============================================================================
+
+daily_payment_aggregates:
+  target_table: daily_payment_aggregates
+  target_type: FACT_DAILY
+  base_source_table: connected_account_charges
+  grain: "Date + location/merchant dimensions"
+  aggregation_required: true
+  
+  # ---------------------------------------------------------------------------
+  # Entity Identifiers
+  # ---------------------------------------------------------------------------
+  
+  entity_identifiers:
+  
+    - target_column: aggregate_date
+      source_table: connected_account_charges
+      source_column: created
+      transformation: "toDate(FROM_UNIXTIME(created))"
+      confidence: 0.95
+      explanation: "Date dimension derived from charge creation timestamp"
+      
+    - target_column: platform_id
+      source_table: null
+      source_column: null
+      transformation: "Your Stripe account ID (constant or config)"
+      confidence: 0.90
+      explanation: "Platform identifier - hardcoded or from configuration"
+      
+    - target_column: platform_name
+      source_table: null
+      source_column: null
+      transformation: "Custom field - your platform name"
+      confidence: 0.90
+      explanation: "Platform name - hardcoded or from configuration"
+      
+    - target_column: client_id
+      source_table: connected_accounts
+      source_column: id
+      transformation: null
+      confidence: 0.95
+      explanation: "Connected account ID represents the merchant/client"
+      
+    - target_column: client_name
+      source_table: connected_accounts
+      source_column: business_name
+      transformation: null
+      join: "connected_account_charges.account = connected_accounts.id"
+      confidence: 0.95
+      explanation: "Business name from connected account"
+      
+    - target_column: location_merchant_id
+      source_table: connected_account_terminal_locations
+      source_column: id
+      transformation: null
+      confidence: 0.70
+      explanation: "Terminal location ID - only available for in-person payments"
+      note: "May be NULL for online transactions"
+      
+    - target_column: location_name
+      source_table: connected_account_terminal_locations
+      source_column: display_name
+      transformation: null
+      join: "Requires terminal_locations join"
+      confidence: 0.70
+      explanation: "Location display name from terminal locations"
+      
+    - target_column: processor_mid
+      source_table: connected_accounts
+      source_column: id
+      transformation: null
+      confidence: 0.60
+      explanation: "Stripe doesn't have traditional MIDs - use account ID"
+      note: "Classic MID not available in Stripe Connect"
+
+  # ---------------------------------------------------------------------------
+  # Device Information
+  # ---------------------------------------------------------------------------
+  
+  device_information:
+  
+    - target_column: device_id
+      source_table: connected_account_terminal_readers
+      source_column: id
+      transformation: null
+      confidence: 0.80
+      explanation: "Terminal reader ID"
+      note: "Only available for Stripe Terminal transactions"
+      
+    - target_column: device_vendor
+      source_table: connected_account_terminal_readers
+      source_column: device_type
+      transformation: "Extract vendor from device_type"
+      confidence: 0.70
+      explanation: "Device type contains vendor info"
+      
+    - target_column: device_model
+      source_table: connected_account_terminal_readers
+      source_column: device_type
+      transformation: "Extract model from device_type"
+      confidence: 0.70
+      explanation: "Device type contains model info"
+
+  # ---------------------------------------------------------------------------
+  # Processor Information
+  # ---------------------------------------------------------------------------
+  
+  processor_information:
+  
+    - target_column: processor_id
+      source_table: null
+      source_column: null
+      transformation: "'PROC-STRIPE'"
+      confidence: 1.00
+      explanation: "Standardized constant for Stripe source system"
+      
+    - target_column: processor_name
+      source_table: null
+      source_column: null
+      transformation: "'StripeConnect'"
+      confidence: 1.00
+      explanation: "Standardized constant for Stripe source system"
+      
+    - target_column: pricing_model_applied
+      source_table: null
+      source_column: null
+      transformation: null
+      confidence: 0.00
+      explanation: "No mapping: Custom field from your pricing configuration"
+      status: unmapped
+
+  # ---------------------------------------------------------------------------
+  # Payment Method Details
+  # ---------------------------------------------------------------------------
+  
+  payment_method_details:
+  
+    - target_column: payment_method_category
+      source_table: connected_account_charges
+      source_column: payment_method_type
+      transformation: |
+        CASE payment_method_type
+          WHEN 'card' THEN 'card'
+          WHEN 'us_bank_account' THEN 'ach'
+          WHEN 'sepa_debit' THEN 'ach'
+          WHEN 'apple_pay' THEN 'wallet'
+          WHEN 'google_pay' THEN 'wallet'
+          WHEN 'klarna' THEN 'bnpl'
+          WHEN 'affirm' THEN 'bnpl'
+          WHEN 'afterpay_clearpay' THEN 'bnpl'
+          ELSE 'other'
+        END
+      confidence: 0.85
+      explanation: "High-level payment method category derived from payment_method_type"
+      
+    - target_column: card_network
+      source_table: connected_account_charges
+      source_column: card_brand
+      transformation: "LOWER(card_brand)"
+      confidence: 0.95
+      explanation: "Card network/brand from charge details"
+      values: "visa, mastercard, amex, discover, jcb, unionpay, diners"
+      
+    - target_column: card_type
+      source_table: connected_account_charges
+      source_column: card_funding
+      transformation: null
+      confidence: 0.95
+      explanation: "Card funding type"
+      values: "credit, debit, prepaid, unknown"
+      
+    - target_column: card_product_type
+      source_table: null
+      source_column: null
+      transformation: null
+      confidence: 0.00
+      explanation: "No mapping: Not available in Stripe - requires BIN database enrichment"
+      status: unmapped
+      
+    - target_column: card_product_tier
+      source_table: null
+      source_column: null
+      transformation: null
+      confidence: 0.00
+      explanation: "No mapping: Not available in Stripe - requires BIN database enrichment"
+      status: unmapped
+      
+    - target_column: card_regulation
+      source_table: connected_account_charges
+      source_column: card_country
+      transformation: |
+        CASE 
+          WHEN card_country = 'US' THEN 'regulated'
+          ELSE 'unregulated'
+        END
+      confidence: 0.60
+      explanation: "Inferred from card country - US cards typically regulated"
+      note: "Simplified logic - actual regulation depends on issuer"
+      
+    - target_column: ach_type
+      source_table: connected_account_payment_methods
+      source_column: us_bank_account.account_type
+      transformation: null
+      confidence: 0.75
+      explanation: "ACH account type from payment method details"
+      
+    - target_column: bank_account_type
+      source_table: connected_account_bank_accounts
+      source_column: account_holder_type
+      transformation: null
+      confidence: 0.80
+      explanation: "Account holder type from bank accounts"
+      
+    - target_column: wallet_provider
+      source_table: connected_account_charges
+      source_column: card_wallet
+      transformation: null
+      confidence: 0.90
+      explanation: "Wallet provider from charge card details"
+      values: "apple_pay, google_pay, samsung_pay, amex_express_checkout"
+      
+    - target_column: bnpl_provider
+      source_table: connected_account_charges
+      source_column: payment_method_type
+      transformation: |
+        CASE payment_method_type
+          WHEN 'klarna' THEN 'klarna'
+          WHEN 'affirm' THEN 'affirm'
+          WHEN 'afterpay_clearpay' THEN 'afterpay'
+          ELSE NULL
+        END
+      confidence: 0.85
+      explanation: "BNPL provider extracted from payment_method_type"
+
+  # ---------------------------------------------------------------------------
+  # Transaction Characteristics
+  # ---------------------------------------------------------------------------
+  
+  transaction_characteristics:
+  
+    - target_column: card_presence
+      source_table: connected_account_charges
+      source_column: null
+      transformation: |
+        CASE 
+          WHEN payment_method_details.card_present.receipt IS NOT NULL THEN 'card_present'
+          ELSE 'card_not_present'
+        END
+      confidence: 0.70
+      explanation: "Inferred from terminal/receipt data presence"
+      note: "Requires Stripe Terminal for accurate card-present data"
+      
+    - target_column: entry_mode
+      source_table: connected_account_charges
+      source_column: payment_method_details
+      transformation: "Extract from payment_method_details.card_present"
+      confidence: 0.65
+      explanation: "Entry mode from terminal data"
+      values: "chip, contactless, swipe, manual, keyed"
+      note: "Only available for Stripe Terminal transactions"
+      
+    - target_column: channel_type
+      source_table: null
+      source_column: null
+      transformation: |
+        CASE
+          WHEN payment_method_details.card_present IS NOT NULL THEN 'retail'
+          WHEN metadata.channel IS NOT NULL THEN metadata.channel
+          ELSE 'online'
+        END
+      confidence: 0.60
+      explanation: "Derived from terminal data or metadata"
+      note: "Custom field - may need metadata enrichment"
+      
+    - target_column: transaction_type
+      source_table: connected_account_charges
+      source_column: null
+      transformation: "'sale'"
+      confidence: 0.90
+      explanation: "Charges are sales - refunds tracked separately"
+      note: "For refunds, use connected_account_refunds with type='refund'"
+      
+    - target_column: is_recurring
+      source_table: connected_account_charges
+      source_column: invoice
+      transformation: |
+        CASE 
+          WHEN invoice IS NOT NULL THEN 1
+          ELSE 0
+        END
+      confidence: 0.80
+      explanation: "Recurring if linked to invoice/subscription"
+      note: "Check invoice linkage to determine recurring status"
+
+  # ---------------------------------------------------------------------------
+  # Transaction Volumes (Aggregated)
+  # ---------------------------------------------------------------------------
+  
+  transaction_volumes:
+    note: "All volume fields require aggregation - GROUP BY grain columns"
+    mappings:
+
+      - target_column: transaction_count
+        source_table: connected_account_charges
+        source_column: id
+        transformation: "COUNT(*)"
+        aggregation: true
+        filter: "WHERE status = 'succeeded'"
+        confidence: 0.95
+        explanation: "Count of successful charges"
+      
+      - target_column: gross_volume
+        source_table: connected_account_charges
+        source_column: amount
+        transformation: "SUM(amount) / 100.0"
+        aggregation: true
+        filter: "WHERE status = 'succeeded'"
+        confidence: 0.95
+        explanation: "Sum of charge amounts in dollars"
+      
+      - target_column: refund_count
+        source_table: connected_account_refunds
+        source_column: id
+        transformation: "COUNT(*)"
+        aggregation: true
+        confidence: 0.95
+        explanation: "Count of refunds"
+      
+      - target_column: refund_volume
+        source_table: connected_account_refunds
+        source_column: amount
+        transformation: "SUM(amount) / 100.0"
+        aggregation: true
+        confidence: 0.95
+        explanation: "Sum of refund amounts in dollars"
+      
+      - target_column: authorization_count
+        source_table: connected_account_payment_intents
+        source_column: id
+        transformation: "COUNT(*)"
+        aggregation: true
+        confidence: 0.85
+        explanation: "Count of payment intents (authorization attempts)"
+      
+      - target_column: authorization_attempted_count
+        source_table: connected_account_payment_intents
+        source_column: id
+        transformation: "COUNT(*)"
+        aggregation: true
+        confidence: 0.85
+        explanation: "Count of all payment intent attempts"
+      
+      - target_column: authorization_approved_count
+        source_table: connected_account_payment_intents
+        source_column: id
+        transformation: "COUNT(*)"
+        aggregation: true
+        filter: "WHERE status = 'succeeded'"
+        confidence: 0.90
+        explanation: "Count of successful payment intents"
+      
+      - target_column: authorization_declined_count
+        source_table: connected_account_payment_intents
+        source_column: id
+        transformation: "COUNT(*)"
+        aggregation: true
+        filter: "WHERE status IN ('requires_payment_method', 'canceled')"
+        confidence: 0.85
+        explanation: "Count of failed/declined payment intents"
+      
+      - target_column: authorization_approved_volume
+        source_table: connected_account_payment_intents
+        source_column: amount
+        transformation: "SUM(amount) / 100.0"
+        aggregation: true
+        filter: "WHERE status = 'succeeded'"
+        confidence: 0.90
+        explanation: "Sum of approved authorization amounts"
+      
+      - target_column: decline_reason_code
+        source_table: connected_account_charges
+        source_column: failure_code
+        transformation: null
+        confidence: 0.85
+        explanation: "Decline/failure reason from failed charges"
+        note: "Common values: card_declined, insufficient_funds, expired_card"
+
+  # ---------------------------------------------------------------------------
+  # Chargeback Data
+  # ---------------------------------------------------------------------------
+  
+  chargeback_data:
+  
+    - target_column: chargeback_count
+      source_table: connected_account_disputes
+      source_column: id
+      transformation: "COUNT(*)"
+      aggregation: true
+      confidence: 0.95
+      explanation: "Count of disputes/chargebacks"
+      
+    - target_column: chargeback_volume
+      source_table: connected_account_disputes
+      source_column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: true
+      confidence: 0.95
+      explanation: "Sum of disputed amounts in dollars"
+      
+    - target_column: chargeback_lost_count
+      source_table: connected_account_disputes
+      source_column: id
+      transformation: "COUNT(*)"
+      aggregation: true
+      filter: "WHERE status = 'lost'"
+      confidence: 0.95
+      explanation: "Count of lost disputes"
+      
+    - target_column: chargeback_won_count
+      source_table: connected_account_disputes
+      source_column: id
+      transformation: "COUNT(*)"
+      aggregation: true
+      filter: "WHERE status = 'won'"
+      confidence: 0.95
+      explanation: "Count of won disputes"
+      
+    - target_column: chargeback_pending_count
+      source_table: connected_account_disputes
+      source_column: id
+      transformation: "COUNT(*)"
+      aggregation: true
+      filter: "WHERE status IN ('needs_response', 'under_review', 'warning_needs_response')"
+      confidence: 0.90
+      explanation: "Count of pending disputes"
+      
+    - target_column: chargeback_fees
+      source_table: connected_account_itemized_fees
+      source_column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: true
+      filter: "WHERE incurred_by_type = 'dispute'"
+      confidence: 0.85
+      explanation: "Sum of dispute-related fees"
+      
+    - target_column: chargeback_lost_volume
+      source_table: connected_account_disputes
+      source_column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: true
+      filter: "WHERE status = 'lost'"
+      confidence: 0.95
+      explanation: "Sum of lost dispute amounts"
+
+  # ---------------------------------------------------------------------------
+  # Cost Analysis (from itemized_fees)
+  # ---------------------------------------------------------------------------
+  
+  cost_analysis:
+    note: |
+      Cost breakdown requires parsing connected_account_itemized_fees by fee_type.
+      IMPORTANT: itemized_fees has MULTIPLE ROWS per transaction - must aggregate.
+    mappings:
+
+      - target_column: interchange_cost
+        source_table: connected_account_itemized_fees
+        source_column: amount
+        transformation: "SUM(amount) / 100.0"
+        aggregation: true
+        filter: "WHERE fee_type = 'interchange' OR suite = 'Interchange'"
+        confidence: 0.75
+        explanation: "Sum of interchange fees"
+        note: "Fee type naming may vary - check fee_type and suite columns"
+      
+      - target_column: interchange_rate_bps
+        source_table: null
+        source_column: null
+        transformation: "(interchange_cost / gross_volume) * 10000"
+        derived: true
+        confidence: 0.80
+        explanation: "Calculated: interchange as basis points of volume"
+      
+      - target_column: network_assessment_cost
+        source_table: connected_account_itemized_fees
+        source_column: amount
+        transformation: "SUM(amount) / 100.0"
+        aggregation: true
+        filter: "WHERE fee_type LIKE '%assessment%' OR product = 'Card Networks'"
+        confidence: 0.70
+        explanation: "Sum of card network assessment fees"
+      
+      - target_column: processor_markup_cost
+        source_table: connected_account_itemized_fees
+        source_column: amount
+        transformation: "SUM(amount) / 100.0"
+        aggregation: true
+        filter: "WHERE fee_type = 'stripe_fee'"
+        confidence: 0.85
+        explanation: "Sum of Stripe processing markup"
+      
+      - target_column: processor_per_txn_fee_cost
+        source_table: connected_account_itemized_fees
+        source_column: amount
+        transformation: "SUM(amount) / 100.0"
+        aggregation: true
+        filter: "WHERE fee_type LIKE '%fixed%' OR fee_type LIKE '%per_transaction%'"
+        confidence: 0.75
+        explanation: "Sum of per-transaction fixed fees"
+      
+      - target_column: total_cost_to_processor
+        source_table: connected_account_itemized_fees
+        source_column: amount
+        transformation: "SUM(amount) / 100.0"
+        aggregation: true
+        filter: "WHERE fee_type != 'application_fee'"
+        confidence: 0.85
+        explanation: "Total of all processor costs (excluding application fee)"
+
+  # ---------------------------------------------------------------------------
+  # Revenue Analysis
+  # ---------------------------------------------------------------------------
+  
+  revenue_analysis:
+  
+    - target_column: platform_processing_fee_rev
+      source_table: application_fees
+      source_column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: true
+      confidence: 0.95
+      explanation: "Sum of application fees - your platform revenue"
+      note: "Primary revenue source"
+      
+    - target_column: surcharge_enabled
+      source_table: null
+      source_column: null
+      transformation: null
+      confidence: 0.00
+      explanation: "No mapping: Custom field from pricing configuration"
+      status: unmapped
+      
+    - target_column: surcharge_collected
+      source_table: null
+      source_column: null
+      transformation: "Calculate from metadata.surcharge_amount if tracked"
+      confidence: 0.30
+      explanation: "Requires custom metadata tracking"
+      note: "Store surcharge in charge metadata"
+
+  # ---------------------------------------------------------------------------
+  # Profitability Analysis
+  # ---------------------------------------------------------------------------
+  
+  profitability_analysis:
+  
+    - target_column: gross_margin_amount
+      source_table: null
+      source_column: null
+      transformation: "platform_processing_fee_rev - total_cost_to_processor"
+      derived: true
+      confidence: 0.90
+      explanation: "Calculated: Revenue minus processor costs"
+      
+    - target_column: gross_margin_bps
+      source_table: null
+      source_column: null
+      transformation: "(gross_margin_amount / gross_volume) * 10000"
+      derived: true
+      confidence: 0.90
+      explanation: "Calculated: Margin as basis points of volume"
+      
+    - target_column: effective_rate_to_client
+      source_table: null
+      source_column: null
+      transformation: "(platform_processing_fee_rev / gross_volume) * 10000"
+      derived: true
+      confidence: 0.90
+      explanation: "Calculated: Platform fee rate in basis points"
+
+  # ---------------------------------------------------------------------------
+  # Interchange Analysis
+  # ---------------------------------------------------------------------------
+  
+  interchange_analysis:
+    note: "Most interchange fields not directly available in Stripe"
+    mappings:
+
+      - target_column: downgrade_count
+        source_table: null
+        source_column: null
+        transformation: null
+        confidence: 0.00
+        explanation: "No mapping: Interchange qualification not available in Stripe"
+        status: unmapped
+      
+      - target_column: interchange_data_level
+        source_table: null
+        source_column: null
+        transformation: "'L1'"
+        confidence: 0.50
+        explanation: "Default to L1 - Stripe doesn't provide interchange qualification data"
+        note: "Requires statement data or external enrichment"
+      
+      - target_column: interchange_qualification_gap
+        source_table: null
+        source_column: null
+        transformation: null
+        confidence: 0.00
+        explanation: "No mapping: Requires comparison of expected vs actual interchange"
+        status: unmapped
+
+  # ---------------------------------------------------------------------------
+  # Location Data
+  # ---------------------------------------------------------------------------
+  
+  location_data:
+  
+    - target_column: location_city
+      source_table: connected_account_terminal_locations
+      source_column: city
+      transformation: null
+      fallback: connected_accounts.business_profile.support_address.city
+      confidence: 0.75
+      explanation: "City from terminal location or account address"
+      
+    - target_column: location_state
+      source_table: connected_account_terminal_locations
+      source_column: state
+      transformation: null
+      fallback: connected_accounts.business_profile.support_address.state
+      confidence: 0.75
+      explanation: "State from terminal location or account address"
+      
+    - target_column: location_region
+      source_table: null
+      source_column: null
+      transformation: "Custom mapping from state to region"
+      confidence: 0.60
+      explanation: "Derived from state using region lookup"
+      note: "Requires state-to-region mapping table"
+
+  # ---------------------------------------------------------------------------
+  # Audit Timestamps
+  # ---------------------------------------------------------------------------
+  
+  audit_timestamps:
+  
+    - target_column: created_at
+      source_table: null
+      source_column: null
+      transformation: "now()"
+      confidence: 1.00
+      explanation: "No mapping: Audit field populated by ETL process"
+      status: unmapped
+      
+    - target_column: updated_at
+      source_table: null
+      source_column: null
+      transformation: "now()"
+      confidence: 1.00
+      explanation: "No mapping: Audit field populated by ETL process"
+      status: unmapped
+
+# =============================================================================
+# IMPLEMENTATION NOTES
+# =============================================================================
+
+implementation_notes:
+
+  fee_breakdown:
+    description: "Parsing connected_account_itemized_fees for cost analysis"
+    categories:
+      - fee_type: "stripe_fee"
+        maps_to: "processor_markup_cost"
+      - fee_type: "application_fee"
+        maps_to: "platform_processing_fee_rev"
+      - fee_type: "interchange"
+        maps_to: "interchange_cost"
+      - fee_type: "assessment"
+        maps_to: "network_assessment_cost"
+      - fee_type: "fixed_fee"
+        maps_to: "processor_per_txn_fee_cost"
+        
+  custom_fields:
+    description: "Fields requiring metadata or external data"
+    fields:
+      - "pricing_model_applied: Store in connected account metadata"
+      - "channel_type: Store in charge metadata"
+      - "surcharge_collected: Track in charge metadata"
+      - "card_product_type: Requires BIN database"
+      - "card_product_tier: Requires BIN database"
+      
+  bin_database:
+    description: "For card product enrichment"
+    required_for:
+      - "card_product_type"
+      - "card_product_tier"
+    recommendation: "Integrate external BIN database or enrichment service"
+    
+  interchange_qualification:
+    description: "For interchange analysis fields"
+    not_available_in_stripe:
+      - "interchange_data_level"
+      - "interchange_qualification_gap"
+      - "downgrade tracking"
+    recommendation: "Requires statement data from processor or external analysis"
+
+  aggregation_process:
+    description: "ETL process for daily aggregates"
+    steps:
+      - "1. Extract charges, refunds, disputes for date range"
+      - "2. Join to itemized_fees (aggregate first to avoid row multiplication)"
+      - "3. Join to application_fees for revenue"
+      - "4. Group by grain columns (date, account, location)"
+      - "5. Calculate derived metrics (margins, rates)"
+      - "6. Insert/update aggregate table"
+

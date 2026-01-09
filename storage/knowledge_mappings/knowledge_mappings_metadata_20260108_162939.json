@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-01-08T16:29:39.127933",
+  "framework": "knowledge-based-mapping",
+  "source_system": "stripe_connect",
+  "total_tables": 1,
+  "tables_processed": [],
+  "total_rows": 0,
+  "mapped_columns": 0,
+  "unmapped_columns": 0,
+  "average_confidence": 0,
+  "batch_count": 1,
+  "batch_size": 5,
+  "batch_statistics": [
+    {
+      "batch_number": 1,
+      "tables_in_batch": [
+        "daily_payment_aggregates"
+      ],
+      "columns_in_batch": 75,
+      "mappings_found": 0,
+      "tables_mapped": [],
+      "error": "Streaming is required for operations that may take longer than 10 minutes. See https://github.com/anthropics/anthropic-sdk-python#long-requests for more details"
+    }
+  ],
+  "table_statistics": {},
+  "csv_file": "knowledge_mappings_20260108_162939.csv"
+}

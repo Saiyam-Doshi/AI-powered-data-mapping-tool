@@ -1,0 +1,480 @@
+# stripe/overview.yaml
+# Stripe Connect Overview for AI Context
+# Version: 2.0
+# Last Updated: January 2025
+
+source_system: stripe
+display_name: "Stripe Connect"
+schema_type: connect
+
+# =============================================================================
+# OVERVIEW
+# =============================================================================
+
+overview: |
+  Stripe Connect data model for a payment processing platform. Your platform 
+  manages merchants (connected accounts) who process payments. You collect 
+  application fees (your revenue) and pay Stripe fees (your cost).
+  
+  THREE LEVELS:
+  - Platform (You): Manages merchants, collects fees → platform-level tables
+  - Merchant (Connected Account): Processes payments → connected_account_* tables
+  - Customer (End Buyer): Pays merchants → exists within merchant context
+
+# =============================================================================
+# DATA PRINCIPLES
+# =============================================================================
+
+data_principles:
+  amounts: "Cents (10000 = $100.00) → divide by 100"
+  timestamps: "Unix seconds → FROM_UNIXTIME(created)"
+  ids: "Prefixed (ch_, cus_, sub_, txn_, etc.)"
+  tenant: "All connected_account_* tables have 'account' column for isolation"
+  fees: "PER-TRANSACTION basis, multiple rows in itemized_fees per charge"
+
+# =============================================================================
+# PLATFORM-LEVEL TABLES (Your Firm)
+# =============================================================================
+
+platform_tables:
+
+  connected_accounts:
+    function: "Master list of your merchants"
+    grain: "One row per merchant"
+    key_columns:
+      - id: "Account ID (acct_xxx) - primary key"
+      - business_name: "Merchant business name"
+      - email: "Account email"
+      - country: "Account country"
+      - created: "When merchant onboarded"
+      - payouts_enabled: "Can receive payouts"
+      - charges_enabled: "Can process charges"
+    maps_to: "platform_clients, merchant_locations"
+    
+  application_fees:
+    function: "YOUR REVENUE - fees collected from merchants per transaction"
+    grain: "One row per fee (one per charge)"
+    key_columns:
+      - id: "Fee ID (fee_xxx)"
+      - amount: "Your fee in cents"
+      - account: "Which merchant paid (acct_xxx)"
+      - charge: "Related charge ID (ch_xxx)"
+      - created: "When fee collected"
+    maps_to: "Platform revenue calculations"
+    critical: true
+    
+  transfers:
+    function: "Fund movements to connected accounts"
+    grain: "One row per transfer"
+    key_columns:
+      - id: "Transfer ID (tr_xxx)"
+      - amount: "Transfer amount in cents"
+      - destination: "Destination account (acct_xxx)"
+      - created: "Transfer timestamp"
+      
+  account_debits:
+    function: "Funds debited from merchants back to platform"
+    grain: "One row per debit"
+    key_columns:
+      - id: "Debit ID"
+      - amount: "Debit amount in cents"
+      - account: "Which merchant"
+
+  balance_transactions:
+    function: "YOUR LEDGER - shows Stripe fees (your cost)"
+    grain: "One row per financial event"
+    key_columns:
+      - id: "Balance transaction ID (txn_xxx)"
+      - source: "Source object ID (ch_xxx, fee_xxx, etc.)"
+      - type: "Transaction type"
+      - amount: "Amount in cents"
+      - fee: "Stripe's fee to you (YOUR COST)"
+      - net: "Net after Stripe fees"
+    maps_to: "Platform cost calculations"
+    critical: true
+    
+  itemized_fees:
+    function: "Detailed Stripe fee breakdown (your costs)"
+    grain: "MULTIPLE ROWS per transaction (one per fee component)"
+    key_columns:
+      - balance_transaction_id: "Links to balance_transactions"
+      - fee_type: "stripe_fee, fixed_fee, etc."
+      - amount: "Fee component amount"
+      - incurred_by: "Source transaction ID"
+
+# =============================================================================
+# MERCHANT-LEVEL TABLES (Connected Accounts)
+# =============================================================================
+
+merchant_tables:
+
+  # --- Core Transactions ---
+  
+  connected_account_charges:
+    function: "Payment transactions - what customers paid merchants"
+    grain: "One row per charge"
+    key_columns:
+      - id: "Charge ID (ch_xxx)"
+      - account: "Merchant account"
+      - amount: "Charge amount in cents"
+      - amount_captured: "Captured amount"
+      - amount_refunded: "Refunded amount"
+      - currency: "Three-letter ISO code"
+      - status: "succeeded, pending, failed"
+      - customer: "Customer ID"
+      - payment_method: "Payment method ID"
+      - payment_intent: "PaymentIntent ID"
+      - created: "Charge timestamp"
+      - card_brand: "visa, mastercard, amex, etc."
+      - card_funding: "credit, debit, prepaid"
+      - card_country: "Card issuing country"
+      - failure_code: "If failed, reason code"
+    maps_to: "Transaction volumes, gross revenue"
+    critical: true
+    
+  connected_account_payment_intents:
+    function: "Payment lifecycle - authorization attempts"
+    grain: "One row per payment intent"
+    key_columns:
+      - id: "PaymentIntent ID (pi_xxx)"
+      - account: "Merchant account"
+      - amount: "Intended amount"
+      - status: "requires_payment_method, succeeded, canceled"
+      - created: "Intent timestamp"
+    maps_to: "Authorization counts"
+    
+  connected_account_refunds:
+    function: "Refunds issued to customers"
+    grain: "One row per refund"
+    key_columns:
+      - id: "Refund ID (re_xxx)"
+      - account: "Merchant account"
+      - charge: "Original charge ID"
+      - amount: "Refund amount in cents"
+      - status: "succeeded, pending, failed"
+      - created: "Refund timestamp"
+    maps_to: "Refund volumes"
+    
+  connected_account_disputes:
+    function: "Chargebacks and disputes"
+    grain: "One row per dispute"
+    key_columns:
+      - id: "Dispute ID (dp_xxx)"
+      - account: "Merchant account"
+      - charge: "Disputed charge ID"
+      - amount: "Disputed amount in cents"
+      - status: "needs_response, under_review, won, lost"
+      - reason: "Dispute reason"
+      - created: "Dispute timestamp"
+    maps_to: "Chargeback metrics"
+
+  connected_account_balance_transactions:
+    function: "MERCHANT LEDGER - all financial activity for merchant"
+    grain: "One row per financial event"
+    key_columns:
+      - id: "Balance transaction ID (txn_xxx)"
+      - account: "Merchant account"
+      - source: "Source object ID"
+      - type: "charge, refund, payout, adjustment"
+      - amount: "Gross amount in cents"
+      - fee: "Fees deducted (YOUR APPLICATION FEE)"
+      - net: "Merchant's net amount"
+      - available_on: "When funds available"
+    maps_to: "Merchant net calculations"
+    critical: true
+    
+  connected_account_itemized_fees:
+    function: "Detailed fee breakdown per transaction"
+    grain: "MULTIPLE ROWS per transaction (one per fee type)"
+    cardinality_warning: "Must aggregate before joining to charges"
+    key_columns:
+      - id: "Fee record ID"
+      - account: "Merchant account"
+      - balance_transaction_id: "Links to balance_transactions"
+      - incurred_by: "Source transaction ID (ch_xxx, po_xxx)"
+      - incurred_by_type: "charge, payout, refund, dispute"
+      - fee_type: "stripe_fee, application_fee, interchange, etc."
+      - amount: "Fee amount in cents"
+      - incurred_at: "When fee incurred"
+      - suite: "Product suite (Payments, Billing, Connect)"
+      - product: "Specific product"
+    maps_to: "Cost breakdown, fee analysis"
+    critical: true
+    
+  connected_account_payouts:
+    function: "Transfers from Stripe balance to merchant bank"
+    grain: "One row per payout"
+    key_columns:
+      - id: "Payout ID (po_xxx)"
+      - account: "Merchant account"
+      - amount: "Payout amount in cents"
+      - arrival_date: "When funds arrive"
+      - status: "pending, in_transit, paid, failed"
+      - method: "standard, instant"
+    maps_to: "Disbursements"
+
+  # --- Customers ---
+  
+  connected_account_customers:
+    function: "End buyers - customers of merchants"
+    grain: "One row per customer per merchant"
+    key_columns:
+      - id: "Customer ID (cus_xxx)"
+      - account: "Merchant account"
+      - name: "Customer name"
+      - email: "Customer email"
+      - created: "Customer creation timestamp"
+    maps_to: "Customer dimensions"
+    note: "Same person at two merchants = two records"
+    
+  connected_account_payment_methods:
+    function: "Stored payment methods"
+    grain: "One row per payment method"
+    key_columns:
+      - id: "PaymentMethod ID (pm_xxx)"
+      - account: "Merchant account"
+      - customer: "Customer ID"
+      - type: "card, us_bank_account, etc."
+
+  connected_account_cards:
+    function: "Card details attached to customers"
+    grain: "One row per card"
+    key_columns:
+      - id: "Card ID"
+      - account: "Merchant account"
+      - customer: "Customer ID"
+      - brand: "Card brand"
+      - funding: "credit, debit, prepaid"
+      - last4: "Last 4 digits"
+      
+  connected_account_bank_accounts:
+    function: "Bank accounts attached to customers"
+    grain: "One row per bank account"
+    key_columns:
+      - id: "Bank account ID"
+      - account: "Merchant account"
+      - customer: "Customer ID"
+      - account_holder_type: "individual, company"
+
+  connected_account_sources:
+    function: "Legacy payment sources (deprecated - use payment_methods)"
+    grain: "One row per source"
+    key_columns:
+      - id: "Source ID"
+      - account: "Merchant account"
+      - customer: "Customer ID"
+      - type: "Source type"
+
+  # --- Billing/Subscriptions ---
+  
+  connected_account_subscriptions:
+    function: "Recurring payment agreements"
+    grain: "One row per subscription"
+    key_columns:
+      - id: "Subscription ID (sub_xxx)"
+      - account: "Merchant account"
+      - customer: "Customer ID"
+      - status: "active, past_due, canceled, trialing"
+      - current_period_start: "Current billing period start"
+      - current_period_end: "Current billing period end"
+      - created: "Subscription start"
+    maps_to: "Recurring revenue"
+    
+  connected_account_invoices:
+    function: "Bills generated for customers"
+    grain: "One row per invoice"
+    key_columns:
+      - id: "Invoice ID (in_xxx)"
+      - account: "Merchant account"
+      - customer: "Customer ID"
+      - subscription: "Related subscription"
+      - amount_due: "Total due in cents"
+      - amount_paid: "Amount paid"
+      - status: "draft, open, paid, void"
+      - created: "Invoice timestamp"
+    maps_to: "Invoice revenue"
+    
+  connected_account_invoice_items:
+    function: "Line items on invoices"
+    grain: "One row per line item"
+    key_columns:
+      - id: "Invoice item ID"
+      - account: "Merchant account"
+      - invoice: "Parent invoice ID"
+      - amount: "Line item amount in cents"
+      - description: "Item description"
+      - quantity: "Quantity"
+    
+  connected_account_products:
+    function: "Products/services offered by merchants"
+    grain: "One row per product"
+    key_columns:
+      - id: "Product ID (prod_xxx)"
+      - account: "Merchant account"
+      - name: "Product name"
+      - active: "Is active"
+      
+  connected_account_prices:
+    function: "Pricing for products"
+    grain: "One row per price"
+    key_columns:
+      - id: "Price ID (price_xxx)"
+      - account: "Merchant account"
+      - product: "Product ID"
+      - unit_amount: "Price in cents"
+      - currency: "Currency code"
+      - recurring: "Recurring interval if subscription"
+
+  connected_account_subscription_items:
+    function: "Line items within subscriptions"
+    grain: "One row per subscription item"
+    key_columns:
+      - id: "Subscription item ID (si_xxx)"
+      - account: "Merchant account"
+      - subscription: "Parent subscription ID"
+      - price: "Price ID"
+      - quantity: "Quantity"
+
+  # --- Terminal (In-Person) ---
+  
+  connected_account_terminal_locations:
+    function: "Physical locations for terminals"
+    grain: "One row per location"
+    key_columns:
+      - id: "Location ID"
+      - account: "Merchant account"
+      - display_name: "Location name"
+      - city: "City"
+      - state: "State"
+    maps_to: "location_merchant_id, location_name"
+    
+  connected_account_terminal_readers:
+    function: "Physical payment terminals"
+    grain: "One row per device"
+    key_columns:
+      - id: "Reader ID"
+      - account: "Merchant account"
+      - location: "Location ID"
+      - device_type: "Device type/model"
+    maps_to: "device_id, device_vendor, device_model"
+
+  # --- Fraud ---
+  
+  connected_account_radar_outcomes:
+    function: "Fraud evaluation results"
+    grain: "One row per evaluation"
+    key_columns:
+      - id: "Outcome ID"
+      - account: "Merchant account"
+      - charge: "Related charge"
+      - risk_level: "Risk assessment"
+      
+  connected_account_reviews:
+    function: "Manual payment reviews"
+    grain: "One row per review"
+    key_columns:
+      - id: "Review ID"
+      - account: "Merchant account"
+      - charge: "Related charge"
+      - reason: "Review reason"
+
+  connected_account_radar_value_lists:
+    function: "Custom lists for fraud prevention rules"
+    grain: "One row per list"
+    key_columns:
+      - id: "List ID"
+      - account: "Merchant account"
+      - alias: "List alias for rule reference"
+      - name: "List name"
+      - item_type: "Type of items (email, ip_address, etc.)"
+
+  # --- Reporting ---
+  
+  connected_account_reporting_report_runs:
+    function: "Report generation instances"
+    grain: "One row per report run"
+    key_columns:
+      - id: "Report run ID"
+      - account: "Merchant account"
+      - report_type: "Type of report"
+      - status: "pending, succeeded, failed"
+      - created: "When report was requested"
+
+  connected_account_reporting_report_types:
+    function: "Available report configurations"
+    grain: "One row per report type"
+    key_columns:
+      - id: "Report type ID"
+      - account: "Merchant account"
+      - name: "Report type name"
+      - data_available_start: "Earliest available data"
+
+  # --- Identity ---
+  
+  connected_account_identity_verification_sessions:
+    function: "Identity verification attempts"
+    grain: "One row per verification session"
+    key_columns:
+      - id: "Session ID"
+      - account: "Merchant account"
+      - status: "requires_input, processing, verified, canceled"
+      - type: "document, id_number"
+      - created: "Session creation timestamp"
+
+  connected_account_identity_verification_reports:
+    function: "Identity verification results"
+    grain: "One row per verification report"
+    key_columns:
+      - id: "Report ID"
+      - account: "Merchant account"
+      - type: "document, id_number"
+      - created: "Report creation timestamp"
+
+# =============================================================================
+# FEE FLOW SUMMARY
+# =============================================================================
+
+fee_flow:
+  description: "Per-transaction fee calculation"
+  
+  example:
+    customer_pays: "$100.00"
+    
+    step_1:
+      event: "Charge recorded"
+      table: "connected_account_charges"
+      amount: 10000
+      
+    step_2:
+      event: "Platform fee collected"
+      table: "application_fees"
+      amount: 50  # Your revenue ($0.50)
+      
+    step_3:
+      event: "Stripe fee charged"
+      table: "balance_transactions.fee"
+      amount: 320  # Your cost ($3.20)
+      
+    step_4:
+      event: "Merchant sees net"
+      table: "connected_account_balance_transactions"
+      fee: 50  # Your fee deducted
+      net: 9950  # Merchant receives $99.50
+      
+    step_5:
+      event: "Fee breakdown recorded"
+      table: "connected_account_itemized_fees"
+      rows: "MULTIPLE - one per fee component"
+
+  platform_margin: "application_fees.amount - balance_transactions.fee"
+
+# =============================================================================
+# KEY RELATIONSHIPS
+# =============================================================================
+
+key_relationships:
+  - "application_fees.charge → connected_account_charges.id"
+  - "connected_account_balance_transactions.source → connected_account_charges.id"
+  - "connected_account_itemized_fees.incurred_by → connected_account_charges.id (1:N)"
+  - "connected_account_charges.customer → connected_account_customers.id"
+  - "All connected_account_* tables: account → connected_accounts.id"

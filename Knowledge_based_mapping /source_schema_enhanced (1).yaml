@@ -1,0 +1,1031 @@
+# =============================================================================
+# STRIPE CONNECT SOURCE SCHEMA - ENHANCED FOR AI MAPPING
+# =============================================================================
+# Version: 2.0
+# Purpose: Provide AI with comprehensive source understanding including
+#          join paths, cardinality, and semantic column groupings
+# =============================================================================
+
+metadata:
+  source_system: stripe_connect
+  source_version: "2024-12"
+  data_model: "Hub and Spoke"
+  hub_table: connected_accounts
+  hub_description: |
+    Stripe Connect uses a hub-and-spoke model where connected_accounts 
+    represents clients (your customers) and customers represent the merchants (your merchants). All transactional activity 
+    happens at the connected account level.
+
+# =============================================================================
+# JOIN GRAPH - Critical for AI to understand data flow
+# =============================================================================
+join_graph:
+  description: |
+    This section defines how tables relate and the correct join order
+    to avoid row explosion. CRITICAL: itemized_fees has MULTIPLE rows
+    per transaction - must aggregate BEFORE joining to charges.
+    
+  primary_transaction_flow:
+    description: "Main transaction data path"
+    path:
+      - from: connected_account_charges
+        to: connected_accounts
+        join: "charges.connected_account_id = accounts.id"
+        cardinality: "N:1"
+        
+      - from: connected_account_charges
+        to: connected_account_customers
+        join: "charges.customer = customers.id"
+        cardinality: "N:1"
+        optional: true
+        
+      - from: connected_account_charges
+        to: connected_account_payment_methods
+        join: "charges.payment_method = payment_methods.id"
+        cardinality: "N:1"
+        optional: true
+        
+      - from: connected_account_charges
+        to: connected_account_balance_transactions
+        join: "charges.balance_transaction = balance_transactions.id"
+        cardinality: "1:1"
+        
+  fee_breakdown_flow:
+    description: "Fee itemization path - CRITICAL: Pre-aggregate first"
+    warning: |
+      itemized_fees has MULTIPLE ROWS per balance_transaction.
+      MUST aggregate by balance_transaction_id BEFORE joining to charges.
+    path:
+      - from: connected_account_balance_transactions
+        to: connected_account_itemized_fees  # If exists
+        join: "balance_transactions.id = itemized_fees.balance_transaction_id"
+        cardinality: "1:N"
+        pre_aggregation_required: true
+        
+  refund_flow:
+    description: "Refund linkage"
+    path:
+      - from: connected_account_refunds
+        to: connected_account_charges
+        join: "refunds.charge = charges.id"
+        cardinality: "N:1"
+        
+  dispute_flow:
+    description: "Dispute/chargeback linkage"
+    path:
+      - from: connected_account_disputes  # If exists
+        to: connected_account_charges
+        join: "disputes.charge = charges.id"
+        cardinality: "N:1"
+        
+  subscription_flow:
+    description: "Recurring revenue path"
+    path:
+      - from: connected_account_charges
+        to: connected_account_invoices
+        join: "charges.invoice = invoices.id"
+        cardinality: "N:1"
+        optional: true
+        
+      - from: connected_account_invoices
+        to: connected_account_subscriptions
+        join: "invoices.subscription = subscriptions.id"
+        cardinality: "N:1"
+        optional: true
+        
+# =============================================================================
+# TABLE CLASSIFICATIONS - For mapping priority
+# =============================================================================
+table_classifications:
+  
+  FACT_PRIMARY:
+    description: "Main transaction tables - primary mapping sources"
+    tables:
+      - connected_account_charges
+      - connected_account_refunds
+      
+  FACT_SUPPORTING:
+    description: "Supporting transaction data"
+    tables:
+      - connected_account_balance_transactions
+      - connected_account_payment_intents
+      
+  DIMENSION_PRIMARY:
+    description: "Primary dimension tables for entity resolution"
+    tables:
+      - connected_accounts
+      - connected_account_customers
+      
+  DIMENSION_SUPPORTING:
+    description: "Supporting dimensions"
+    tables:
+      - connected_account_payment_methods
+      - connected_account_products
+      - connected_account_prices
+      - connected_account_plans
+      
+  OPERATIONAL:
+    description: "Operational/recurring tables"
+    tables:
+      - connected_account_subscriptions
+      - connected_account_invoices
+
+# =============================================================================
+# TABLES WITH SEMANTIC COLUMN GROUPINGS
+# =============================================================================
+tables:
+
+  # ===========================================================================
+  # connected_accounts - HUB TABLE
+  # ===========================================================================
+  connected_accounts:
+    classification: DIMENSION_PRIMARY
+    type: PRIMARY_ENTITY
+    domain: accounts
+    description: |
+      Master list of clients (connected accounts) on the platform.
+      Each row represents one client/business who processes payments through your platform.
+      This is the HUB of the Stripe Connect data model. Use for client_id, client_name fields.
+    grain: "One row per client account"
+    pk: id
+    
+    # Semantic column groups for easier AI understanding
+    column_groups:
+      
+      identifiers:
+        description: "Account identification"
+        columns:
+          id:
+            type: String
+            format: "acct_xxx"
+            semantic: account_identifier
+            maps_to_target: "client_id, processor_mid (proxy)"
+            
+          email:
+            type: String
+            format: "email"
+            semantic: contact_email
+            
+      business_info:
+        description: "Business details"
+        columns:
+          business_profile:
+            type: String
+            format: "JSON"
+            semantic: business_metadata
+            nested_fields:
+              name: "Business display name → client_name"
+              url: "Business website"
+              support_address.city: "→ location_city (fallback)"
+              support_address.state: "→ location_state (fallback)"
+              support_address.country: "Country code"
+              
+          business_type:
+            type: String
+            values: [individual, company]
+            semantic: entity_type
+            
+          company:
+            type: String
+            format: "JSON"
+            semantic: company_details
+            note: "Present when business_type = 'company'"
+            
+          individual:
+            type: String
+            format: "JSON"
+            semantic: individual_details
+            note: "Present when business_type = 'individual'"
+            
+      account_status:
+        description: "Account operational status"
+        columns:
+          charges_enabled:
+            type: String
+            format: "boolean"
+            semantic: can_process_payments
+            
+          payouts_enabled:
+            type: String
+            format: "boolean"
+            semantic: can_receive_payouts
+            
+          details_submitted:
+            type: String
+            format: "boolean"
+            semantic: onboarding_complete
+            
+          type:
+            type: String
+            values: [standard, express, custom]
+            semantic: connect_account_type
+            
+      timestamps:
+        description: "Time-related fields"
+        columns:
+          created:
+            type: String
+            format: "Unix timestamp"
+            semantic: account_created_date
+            transformation: "FROM_UNIXTIME(created)"
+            
+      metadata:
+        description: "Custom metadata"
+        columns:
+          metadata:
+            type: String
+            format: "JSON key-value"
+            semantic: custom_fields
+            note: "Can contain pricing_model, channel_type, etc."
+            
+  # ===========================================================================
+  # connected_account_charges - PRIMARY FACT
+  # ===========================================================================
+  connected_account_charges:
+    classification: FACT_PRIMARY
+    type: TRANSACTION
+    domain: transactions
+    description: |
+      Payment transactions - what customers paid merchants.
+      This is the PRIMARY source for payment volume, counts, and revenue.
+      Links to balance_transactions for fee details.
+    grain: "One row per charge"
+    pk: id
+    fk:
+      connected_account_id: connected_accounts.id
+      customer: connected_account_customers.id
+      payment_intent: connected_account_payment_intents.id
+      balance_transaction: connected_account_balance_transactions.id
+      invoice: connected_account_invoices.id
+      
+    column_groups:
+      
+      identifiers:
+        description: "Transaction identification"
+        columns:
+          id:
+            type: String
+            format: "ch_xxx"
+            semantic: charge_identifier
+            
+          connected_account_id:
+            type: String
+            format: "acct_xxx"
+            semantic: merchant_identifier
+            maps_to_target: "client_id"
+            
+          customer:
+            type: String
+            format: "cus_xxx"
+            semantic: customer_identifier
+            optional: true
+            
+          payment_intent:
+            type: String
+            format: "pi_xxx"
+            semantic: payment_intent_link
+            optional: true
+            
+          balance_transaction:
+            type: String
+            format: "txn_xxx"
+            semantic: balance_transaction_link
+            critical: true
+            note: "Links to fee breakdown"
+            
+          invoice:
+            type: String
+            format: "in_xxx"
+            semantic: invoice_link
+            optional: true
+            maps_to_target: "is_recurring (if present)"
+            
+      amounts:
+        description: "Financial amounts - ALL IN CENTS"
+        transformation_required: "Divide by 100 for dollars"
+        columns:
+          amount:
+            type: String
+            format: "cents (integer)"
+            semantic: gross_amount
+            maps_to_target: "gross_volume (/ 100)"
+            aggregation: "SUM"
+            
+          amount_captured:
+            type: String
+            format: "cents (integer)"
+            semantic: captured_amount
+            note: "May be less than amount for partial captures"
+            
+          amount_refunded:
+            type: String
+            format: "cents (integer)"
+            semantic: refunded_amount
+            note: "Portion of amount that was refunded"
+            
+          application_fee_amount:
+            type: String
+            format: "cents (integer)"
+            semantic: platform_fee
+            maps_to_target: "platform_processing_fee_rev (/ 100)"
+            aggregation: "SUM"
+            critical: true
+            
+      status_fields:
+        description: "Transaction status"
+        columns:
+          status:
+            type: String
+            values: [succeeded, pending, failed]
+            semantic: charge_status
+            filter_for_success: "WHERE status = 'succeeded'"
+            
+          captured:
+            type: String
+            format: "boolean"
+            semantic: was_captured
+            
+          paid:
+            type: String
+            format: "boolean"
+            semantic: was_paid
+            
+          refunded:
+            type: String
+            format: "boolean"
+            semantic: was_refunded
+            
+          disputed:
+            type: String
+            format: "boolean"
+            semantic: has_dispute
+            
+      failure_info:
+        description: "Failure/decline details"
+        columns:
+          failure_code:
+            type: String
+            semantic: decline_reason
+            maps_to_target: "decline_reason_code"
+            
+          failure_message:
+            type: String
+            semantic: decline_message
+            
+          outcome.network_decline_code:
+            type: String
+            semantic: network_decline_code
+            
+          outcome.network_status:
+            type: String
+            values: [approved_by_network, declined_by_network]
+            semantic: network_authorization_result
+            
+          outcome.risk_level:
+            type: String
+            values: [normal, elevated, highest]
+            semantic: fraud_risk_level
+            
+          outcome.risk_score:
+            type: String
+            format: "0-100"
+            semantic: fraud_risk_score
+            
+      card_details:
+        description: "Card information from payment_method_details"
+        prefix: "payment_method_details.card."
+        columns:
+          brand:
+            full_path: "payment_method_details.card.brand"
+            type: String
+            values: [visa, mastercard, amex, discover, jcb, unionpay, diners]
+            semantic: card_brand
+            maps_to_target: "card_network"
+            transformation: "LOWER(brand)"
+            
+          funding:
+            full_path: "payment_method_details.card.funding"
+            type: String
+            values: [credit, debit, prepaid, unknown]
+            semantic: card_funding_type
+            maps_to_target: "card_type"
+            
+          country:
+            full_path: "payment_method_details.card.country"
+            type: String
+            format: "ISO country code"
+            semantic: card_issuing_country
+            maps_to_target: "card_regulation (infer if US → regulated)"
+            
+          last4:
+            full_path: "payment_method_details.card.last4"
+            type: String
+            format: "4 digits"
+            semantic: card_last_four
+            
+          network:
+            full_path: "payment_method_details.card.network"
+            type: String
+            semantic: processing_network
+            note: "May differ from brand for co-branded cards"
+            
+          wallet:
+            full_path: "payment_method_details.card.wallet"
+            type: String
+            values: [apple_pay, google_pay, samsung_pay, null]
+            semantic: digital_wallet
+            maps_to_target: "wallet_provider"
+            
+          regulated_status:
+            full_path: "payment_method_details.card.regulated_status"
+            type: String
+            values: [regulated, unregulated]
+            semantic: durbin_regulation
+            maps_to_target: "card_regulation"
+            
+      payment_method_type:
+        description: "Payment method classification"
+        columns:
+          payment_method_details.type:
+            type: String
+            values: [card, us_bank_account, sepa_debit, klarna, affirm, afterpay_clearpay]
+            semantic: payment_method_type
+            maps_to_target: "payment_method_category (via CASE)"
+            transformation: |
+              CASE type
+                WHEN 'card' THEN 'card'
+                WHEN 'us_bank_account' THEN 'ach'
+                WHEN 'sepa_debit' THEN 'ach'
+                WHEN 'klarna' THEN 'bnpl'
+                WHEN 'affirm' THEN 'bnpl'
+                WHEN 'afterpay_clearpay' THEN 'bnpl'
+                ELSE 'other'
+              END
+              
+      terminal_data:
+        description: "Card-present terminal data"
+        availability: "Only for Stripe Terminal transactions"
+        columns:
+          payment_method_details.card_present:
+            type: String
+            format: "JSON or null"
+            semantic: card_present_indicator
+            maps_to_target: "card_presence, entry_mode"
+            note: "If NOT NULL → card_present, otherwise card_not_present"
+            
+      timestamps:
+        description: "Time fields"
+        columns:
+          created:
+            type: String
+            format: "Unix timestamp"
+            semantic: charge_timestamp
+            maps_to_target: "aggregate_date"
+            transformation: "toDate(FROM_UNIXTIME(created))"
+            critical: true
+            
+      metadata:
+        description: "Custom metadata"
+        columns:
+          metadata:
+            type: String
+            format: "JSON key-value"
+            semantic: custom_fields
+            note: "Check for channel, surcharge, custom pricing fields"
+            
+  # ===========================================================================
+  # connected_account_refunds
+  # ===========================================================================
+  connected_account_refunds:
+    classification: FACT_PRIMARY
+    type: TRANSACTION
+    domain: transactions
+    description: |
+      Refunds issued to customers. Links to original charge.
+      Use for refund counts and volumes.
+    grain: "One row per refund"
+    pk: id
+    fk:
+      connected_account_id: connected_accounts.id
+      charge: connected_account_charges.id
+      balance_transaction: connected_account_balance_transactions.id
+      
+    column_groups:
+      
+      identifiers:
+        columns:
+          id:
+            type: String
+            format: "re_xxx"
+            semantic: refund_identifier
+            
+          connected_account_id:
+            type: String
+            format: "acct_xxx"
+            semantic: merchant_identifier
+            
+          charge:
+            type: String
+            format: "ch_xxx"
+            semantic: original_charge_link
+            critical: true
+            
+      amounts:
+        transformation_required: "Divide by 100 for dollars"
+        columns:
+          amount:
+            type: String
+            format: "cents"
+            semantic: refund_amount
+            maps_to_target: "refund_volume (/ 100)"
+            aggregation: "SUM"
+            
+      status:
+        columns:
+          status:
+            type: String
+            values: [succeeded, pending, failed, canceled]
+            semantic: refund_status
+            
+          reason:
+            type: String
+            values: [duplicate, fraudulent, requested_by_customer, expired_uncaptured_charge]
+            semantic: refund_reason
+            
+      timestamps:
+        columns:
+          created:
+            type: String
+            format: "Unix timestamp"
+            semantic: refund_timestamp
+            
+  # ===========================================================================
+  # connected_account_balance_transactions
+  # ===========================================================================
+  connected_account_balance_transactions:
+    classification: FACT_SUPPORTING
+    type: TRANSACTION
+    domain: transactions
+    description: |
+      Balance transactions record money movement in/out of account.
+      Links charges to itemized fee breakdowns.
+      CRITICAL: Use this to get fee details via itemized_fees join.
+    grain: "One row per balance transaction"
+    pk: id
+    fk:
+      connected_account_id: connected_accounts.id
+      source: "connected_account_charges.id OR connected_account_refunds.id"
+      
+    column_groups:
+      
+      identifiers:
+        columns:
+          id:
+            type: String
+            format: "txn_xxx"
+            semantic: balance_transaction_identifier
+            critical: true
+            note: "Join key to itemized_fees"
+            
+          connected_account_id:
+            type: String
+            format: "acct_xxx"
+            semantic: merchant_identifier
+            
+          source:
+            type: String
+            format: "ch_xxx or re_xxx"
+            semantic: source_transaction
+            note: "Points to charge or refund that created this"
+            
+      amounts:
+        transformation_required: "Divide by 100 for dollars"
+        columns:
+          amount:
+            type: String
+            format: "cents"
+            semantic: transaction_amount
+            note: "Gross amount before fees"
+            
+          fee:
+            type: String
+            format: "cents"
+            semantic: total_fee
+            note: "Total fees (can get breakdown from itemized_fees)"
+            maps_to_target: "total_cost_to_processor (/ 100)"
+            
+          net:
+            type: String
+            format: "cents"
+            semantic: net_amount
+            note: "amount - fee"
+            
+      classification:
+        columns:
+          type:
+            type: String
+            values: [charge, refund, payout, transfer, adjustment, application_fee, stripe_fee, dispute, dispute_reversal]
+            semantic: transaction_type
+            
+          status:
+            type: String
+            values: [available, pending]
+            semantic: availability_status
+            
+      timestamps:
+        columns:
+          created:
+            type: String
+            format: "Unix timestamp"
+            semantic: transaction_timestamp
+            
+          available_on:
+            type: String
+            format: "Unix timestamp"
+            semantic: funds_available_date
+            
+  # ===========================================================================
+  # connected_account_subscriptions
+  # ===========================================================================
+  connected_account_subscriptions:
+    classification: OPERATIONAL
+    type: OPERATIONAL
+    domain: billing
+    description: |
+      Recurring subscriptions. Link via invoices to charges to identify
+      recurring transactions.
+    grain: "One row per subscription"
+    pk: id
+    fk:
+      connected_account_id: connected_accounts.id
+      customer: connected_account_customers.id
+      
+    column_groups:
+      
+      identifiers:
+        columns:
+          id:
+            type: String
+            format: "sub_xxx"
+            semantic: subscription_identifier
+            
+          customer:
+            type: String
+            format: "cus_xxx"
+            semantic: customer_link
+            
+      status:
+        columns:
+          status:
+            type: String
+            values: [active, past_due, unpaid, canceled, incomplete, incomplete_expired, trialing, paused]
+            semantic: subscription_status
+            
+      billing:
+        columns:
+          billing_cycle_anchor:
+            type: String
+            format: "Unix timestamp"
+            semantic: billing_date
+            
+          current_period_start:
+            type: String
+            format: "Unix timestamp"
+            semantic: period_start
+            
+          current_period_end:
+            type: String
+            format: "Unix timestamp"
+            semantic: period_end
+            
+      timestamps:
+        columns:
+          created:
+            type: String
+            format: "Unix timestamp"
+            semantic: subscription_created
+            
+          canceled_at:
+            type: String
+            format: "Unix timestamp"
+            semantic: cancellation_date
+            optional: true
+            
+  # ===========================================================================
+  # connected_account_invoices
+  # ===========================================================================
+  connected_account_invoices:
+    classification: OPERATIONAL
+    type: OPERATIONAL
+    domain: billing
+    description: |
+      Invoices for subscriptions. Link charges to invoices to determine
+      if a charge is recurring (invoice IS NOT NULL → is_recurring = 1).
+    grain: "One row per invoice"
+    pk: id
+    fk:
+      connected_account_id: connected_accounts.id
+      customer: connected_account_customers.id
+      subscription: connected_account_subscriptions.id
+      charge: connected_account_charges.id
+      payment_intent: connected_account_payment_intents.id
+      
+    column_groups:
+      
+      identifiers:
+        columns:
+          id:
+            type: String
+            format: "in_xxx"
+            semantic: invoice_identifier
+            
+          subscription:
+            type: String
+            format: "sub_xxx"
+            semantic: subscription_link
+            maps_to_target: "is_recurring (if charge.invoice IS NOT NULL)"
+            
+          charge:
+            type: String
+            format: "ch_xxx"
+            semantic: payment_charge_link
+            
+      amounts:
+        transformation_required: "Divide by 100 for dollars"
+        columns:
+          amount_due:
+            type: String
+            format: "cents"
+            semantic: invoice_amount
+            
+          amount_paid:
+            type: String
+            format: "cents"
+            semantic: paid_amount
+            
+          subtotal:
+            type: String
+            format: "cents"
+            semantic: subtotal_before_tax
+            
+          tax:
+            type: String
+            format: "cents"
+            semantic: tax_amount
+            
+          total:
+            type: String
+            format: "cents"
+            semantic: total_with_tax
+            
+      status:
+        columns:
+          status:
+            type: String
+            values: [draft, open, paid, uncollectible, void]
+            semantic: invoice_status
+            
+          paid:
+            type: String
+            format: "boolean"
+            semantic: is_paid
+            
+      timestamps:
+        columns:
+          created:
+            type: String
+            format: "Unix timestamp"
+            semantic: invoice_created
+            
+          period_start:
+            type: String
+            format: "Unix timestamp"
+            semantic: billing_period_start
+            
+          period_end:
+            type: String
+            format: "Unix timestamp"
+            semantic: billing_period_end
+            
+  # ===========================================================================
+  # connected_account_payment_methods
+  # ===========================================================================
+  connected_account_payment_methods:
+    classification: DIMENSION_SUPPORTING
+    type: DIMENSION
+    domain: payment_methods
+    description: |
+      Stored payment methods (cards, bank accounts) attached to customers.
+      Join from charges.payment_method for additional card details.
+    grain: "One row per payment method"
+    pk: id
+    fk:
+      connected_account_id: connected_accounts.id
+      customer: connected_account_customers.id
+      
+    column_groups:
+      
+      identifiers:
+        columns:
+          id:
+            type: String
+            format: "pm_xxx"
+            semantic: payment_method_identifier
+            
+          customer:
+            type: String
+            format: "cus_xxx"
+            semantic: customer_link
+            
+      type:
+        columns:
+          type:
+            type: String
+            values: [card, us_bank_account, sepa_debit]
+            semantic: payment_method_type
+            
+      card_details:
+        prefix: "card."
+        columns:
+          brand:
+            full_path: "card.brand"
+            type: String
+            values: [visa, mastercard, amex, discover]
+            semantic: card_brand
+            
+          funding:
+            full_path: "card.funding"
+            type: String
+            values: [credit, debit, prepaid]
+            semantic: card_funding
+            
+          country:
+            full_path: "card.country"
+            type: String
+            format: "ISO country code"
+            semantic: card_country
+            
+          regulated_status:
+            full_path: "card.regulated_status"
+            type: String
+            values: [regulated, unregulated]
+            semantic: durbin_status
+            
+          wallet:
+            full_path: "card.wallet"
+            type: String
+            values: [apple_pay, google_pay, samsung_pay, null]
+            semantic: digital_wallet
+            
+      bank_account_details:
+        prefix: "us_bank_account."
+        availability: "Only when type = 'us_bank_account'"
+        columns:
+          account_holder_type:
+            full_path: "us_bank_account.account_holder_type"
+            type: String
+            values: [individual, company]
+            semantic: account_holder_type
+            maps_to_target: "bank_account_type"
+            
+          account_type:
+            full_path: "us_bank_account.account_type"
+            type: String
+            values: [checking, savings]
+            semantic: bank_account_type
+            maps_to_target: "ach_type"
+            
+  # ===========================================================================
+  # connected_account_customers
+  # ===========================================================================
+  connected_account_customers:
+    classification: DIMENSION_PRIMARY
+    type: DIMENSION
+    domain: customers
+    description: |
+      Merchants (customers of your clients). Each customer record represents a merchant
+      who transacts with the client. Use for location_merchant_id, location_name fields.
+    grain: "One row per merchant per client account"
+    pk: id
+    fk:
+      connected_account_id: connected_accounts.id
+      
+    column_groups:
+      
+      identifiers:
+        columns:
+          id:
+            type: String
+            format: "cus_xxx"
+            semantic: customer_identifier
+            
+          connected_account_id:
+            type: String
+            format: "acct_xxx"
+            semantic: merchant_identifier
+            
+      contact_info:
+        columns:
+          email:
+            type: String
+            format: "email"
+            semantic: customer_email
+            
+          name:
+            type: String
+            semantic: customer_name
+            
+          phone:
+            type: String
+            format: "phone"
+            semantic: customer_phone
+            
+      address:
+        columns:
+          address:
+            type: String
+            format: "JSON"
+            semantic: customer_address
+            nested_fields:
+              city: "Customer city"
+              state: "Customer state"
+              country: "Customer country"
+              postal_code: "Zip code"
+              
+      billing:
+        columns:
+          balance:
+            type: String
+            format: "cents"
+            semantic: account_balance
+            note: "Negative = credit"
+            
+          delinquent:
+            type: String
+            format: "boolean"
+            semantic: has_overdue_invoices
+            
+      timestamps:
+        columns:
+          created:
+            type: String
+            format: "Unix timestamp"
+            semantic: customer_created
+
+# =============================================================================
+# COMMON TRANSFORMATIONS REFERENCE
+# =============================================================================
+transformations:
+  
+  unix_to_date:
+    description: "Convert Unix timestamp to Date"
+    input_format: "Integer (seconds since epoch)"
+    output_format: "Date"
+    sql: "toDate(FROM_UNIXTIME({column}))"
+    example: "toDate(FROM_UNIXTIME(created))"
+    
+  unix_to_datetime:
+    description: "Convert Unix timestamp to DateTime"
+    input_format: "Integer (seconds since epoch)"
+    output_format: "DateTime"
+    sql: "FROM_UNIXTIME({column})"
+    
+  cents_to_dollars:
+    description: "Convert cents (integer) to dollars (decimal)"
+    input_format: "Integer cents"
+    output_format: "Decimal(18,2)"
+    sql: "{column} / 100.0"
+    example: "amount / 100.0"
+    
+  boolean_string_to_int:
+    description: "Convert boolean string to UInt8"
+    input_format: "String ('true'/'false')"
+    output_format: "UInt8"
+    sql: "CASE WHEN {column} = 'true' THEN 1 ELSE 0 END"
+    
+  json_extract:
+    description: "Extract nested JSON field"
+    sql: "JSON_EXTRACT({column}, '$.{path}')"
+    example: "JSON_EXTRACT(business_profile, '$.name')"
+    
+# =============================================================================
+# DATA QUALITY NOTES
+# =============================================================================
+data_quality:
+  
+  null_handling:
+    - "Most FK fields can be NULL (optional relationships)"
+    - "Amount fields should default to 0 if NULL"
+    - "Status fields should NEVER be NULL"
+    - "Timestamps in charges should NEVER be NULL"
+    
+  type_coercion:
+    - "All Stripe columns come as String type"
+    - "Amounts need integer parsing then cents→dollars"
+    - "Timestamps need Unix→DateTime conversion"
+    - "Booleans are 'true'/'false' strings"
+    
+  common_filters:
+    successful_charges: "WHERE status = 'succeeded' AND captured = 'true'"
+    live_mode_only: "WHERE livemode = 'true'"
+    exclude_test: "WHERE livemode = 'true'"

@@ -1,0 +1,362 @@
+# =============================================================================
+# MAPPING PATTERNS: product_revenue
+# =============================================================================
+# Source: Stripe Connect
+# Target: Aris VSaaS - product_revenue
+# Patterns: 29
+# Version: 2.1
+# =============================================================================
+
+target_table: product_revenue
+grain_type: monthly_fact
+grain: "One row per year + month + platform + client + product combination"
+primary_source: application_fees
+
+# ===========================================================================
+# TIME DIMENSIONS
+# ===========================================================================
+time_dimensions:
+
+  revenue_year:
+    target: revenue_year
+    classification: GRAIN_DIMENSION
+    source_table: invoices
+    source_column: created
+    transformation: "YEAR(FROM_UNIXTIME(created))"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Year extracted from invoice creation timestamp"
+
+  revenue_month:
+    target: revenue_month
+    classification: GRAIN_DIMENSION
+    source_table: invoices
+    source_column: created
+    transformation: "MONTH(FROM_UNIXTIME(created))"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Month extracted from invoice creation timestamp"
+
+  revenue_date:
+    target: revenue_date
+    classification: GRAIN_DIMENSION
+    source_table: invoices
+    source_column: created
+    transformation: "toDate(FROM_UNIXTIME(created))"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Date from invoice creation timestamp"
+
+# ===========================================================================
+# ENTITY IDENTIFIERS
+# ===========================================================================
+entity_ids:
+
+  platform_id:
+    target: platform_id
+    classification: CONSTANT
+    transformation: "'PLATFORM-ID'"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Your Stripe platform account ID - constant per deployment"
+
+  client_id:
+    target: client_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_accounts
+    source_column: id
+    transformation: "id"
+    join: "application_fees.account → connected_accounts.id"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Client ID from connected account"
+
+  product_id:
+    target: product_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_products
+    source_column: id
+    transformation: "COALESCE(connected_account_products.id, JSON_EXTRACT(application_fees.metadata, '$.product_id'))"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Product ID from products table or application_fee metadata"
+
+  subscription_id:
+    target: subscription_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: id
+    transformation: "id"
+    join: "Via invoice.subscription or NULL for one-time fees"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Subscription ID if recurring, NULL for one-time fees"
+    default: "NULL"
+
+# ===========================================================================
+# ENTITY NAMES (DENORMALIZED)
+# ===========================================================================
+entity_names:
+
+  platform_name:
+    target: platform_name
+    classification: CONSTANT
+    transformation: "'Your Platform Name'"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Your platform name - static value per deployment"
+
+  client_name:
+    target: client_name
+    classification: DENORMALIZED
+    source_table: connected_accounts
+    source_column: business_name
+    transformation: "business_name"
+    join: "application_fees.account → connected_accounts.id"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Client name from connected account"
+
+  product_name:
+    target: product_name
+    classification: DENORMALIZED
+    source_table: connected_account_products
+    source_column: name
+    transformation: "COALESCE(connected_account_products.name, 'Unknown Product')"
+    join: "Via product_id"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Product name from products table or product catalog mapping"
+    default: "''"
+
+# ===========================================================================
+# CLIENT SEGMENTATION
+# ===========================================================================
+client_segmentation:
+
+  client_state:
+    target: client_state
+    classification: DENORMALIZED
+    source_table: connected_accounts
+    source_column: business_profile
+    transformation: "JSON_EXTRACT(business_profile, '$.support_address.state')"
+    join: "application_fees.account → connected_accounts.id"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Client state from connected account address"
+    default: "''"
+
+  client_region:
+    target: client_region
+    classification: DERIVED_POST_AGG
+    transformation: "Map from client_state using region definitions"
+    confidence: 0.70
+    status: MAPPED
+    explanation: "Derived from client_state using custom region mapping"
+    default: "''"
+
+  vertical:
+    target: vertical
+    classification: DENORMALIZED
+    source_table: connected_accounts
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.vertical')"
+    join: "application_fees.account → connected_accounts.id"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Industry vertical from connected account metadata"
+    default: "''"
+
+# ===========================================================================
+# PRODUCT CLASSIFICATION
+# ===========================================================================
+product_classification:
+
+  product_category:
+    target: product_category
+    classification: DENORMALIZED
+    source_table: connected_account_products
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.category')"
+    join: "Via product_id"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Product category from product metadata or product catalog"
+    default: "''"
+
+  product_tier:
+    target: product_tier
+    classification: DENORMALIZED
+    source_table: connected_account_products
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.tier')"
+    join: "Via product_id"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Product tier from product metadata or price tier mapping"
+    default: "''"
+
+# ===========================================================================
+# VOLUME METRICS
+# ===========================================================================
+volume_metrics:
+
+  transaction_volume:
+    target: transaction_volume
+    classification: GRAIN_MEASURE
+    source_table: connected_account_charges
+    source_column: amount
+    transformation: "SUM(amount) / 100.0 WHERE status = 'succeeded' AND account = client_id AND created BETWEEN period_start AND period_end"
+    aggregation: SUM
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Sum of charge amounts for the client in the period"
+
+  transaction_count:
+    target: transaction_count
+    classification: GRAIN_MEASURE
+    source_table: connected_account_charges
+    source_column: id
+    transformation: "COUNT(*) WHERE status = 'succeeded' AND account = client_id AND created BETWEEN period_start AND period_end"
+    aggregation: COUNT
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Count of charges for the client in the period"
+
+  active_users_count:
+    target: active_users_count
+    classification: GRAIN_MEASURE
+    source_table: connected_account_charges
+    source_column: customer
+    transformation: "COUNT(DISTINCT customer) WHERE status = 'succeeded' AND account = client_id AND created BETWEEN period_start AND period_end"
+    aggregation: COUNT_DISTINCT
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Count of distinct customers with charges in the period"
+
+# ===========================================================================
+# REVENUE BREAKDOWN
+# ===========================================================================
+revenue:
+
+  monthly_recurring_revenue:
+    target: monthly_recurring_revenue
+    classification: GRAIN_MEASURE
+    source_table: application_fees
+    source_column: amount
+    transformation: "SUM(amount) / 100.0 WHERE JSON_EXTRACT(metadata, '$.type') = 'subscription'"
+    aggregation: SUM
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Sum of recurring subscription fees from application_fees"
+    note: "Requires metadata.type = 'subscription' to be set"
+
+  usage_revenue:
+    target: usage_revenue
+    classification: GRAIN_MEASURE
+    source_table: application_fees
+    source_column: amount
+    transformation: "SUM(amount) / 100.0 WHERE JSON_EXTRACT(metadata, '$.type') = 'usage'"
+    aggregation: SUM
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Sum of usage-based fees from application_fees"
+    note: "Requires metadata.type = 'usage' to be set"
+
+  setup_fees:
+    target: setup_fees
+    classification: GRAIN_MEASURE
+    source_table: application_fees
+    source_column: amount
+    transformation: "SUM(amount) / 100.0 WHERE JSON_EXTRACT(metadata, '$.type') = 'setup'"
+    aggregation: SUM
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Sum of one-time setup fees from application_fees"
+    note: "Requires metadata.type = 'setup' to be set"
+
+  overage_fees:
+    target: overage_fees
+    classification: GRAIN_MEASURE
+    source_table: application_fees
+    source_column: amount
+    transformation: "SUM(amount) / 100.0 WHERE JSON_EXTRACT(metadata, '$.type') = 'overage'"
+    aggregation: SUM
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Sum of fees for exceeding included limits"
+    note: "Requires metadata.type = 'overage' to be set"
+
+  total_revenue:
+    target: total_revenue
+    classification: DERIVED_POST_AGG
+    transformation: "monthly_recurring_revenue + usage_revenue + setup_fees + overage_fees"
+    depends_on: [monthly_recurring_revenue, usage_revenue, setup_fees, overage_fees]
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Sum of all revenue components"
+
+# ===========================================================================
+# PROFITABILITY
+# ===========================================================================
+profitability:
+
+  cost_of_goods_sold:
+    target: cost_of_goods_sold
+    classification: GRAIN_MEASURE
+    source_table: balance_transactions
+    source_column: fee
+    transformation: "SUM(fee) / 100.0 WHERE source_type = 'application_fee' AND related to client"
+    aggregation: SUM
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Sum of Stripe fees from balance_transactions related to this client"
+    note: "Requires joining balance_transactions to application_fees"
+
+  gross_profit:
+    target: gross_profit
+    classification: DERIVED_POST_AGG
+    transformation: "total_revenue - cost_of_goods_sold"
+    depends_on: [total_revenue, cost_of_goods_sold]
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Total revenue minus cost of goods sold"
+
+  gross_margin_pct:
+    target: gross_margin_pct
+    classification: DERIVED_POST_AGG
+    transformation: "(gross_profit / NULLIF(total_revenue, 0)) * 100"
+    depends_on: [gross_profit, total_revenue]
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Gross profit as percentage of total revenue"
+
+# ===========================================================================
+# RECORD MANAGEMENT (METADATA)
+# ===========================================================================
+record_metadata:
+
+  created_at:
+    target: created_at
+    classification: METADATA
+    transformation: "now()"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "ETL record creation timestamp"
+
+  updated_at:
+    target: updated_at
+    classification: METADATA
+    transformation: "now()"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "ETL record update timestamp"
+
+  version:
+    target: version
+    classification: METADATA
+    transformation: "Your versioning system value"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Custom versioning system - implementation specific"
+    default: "1"

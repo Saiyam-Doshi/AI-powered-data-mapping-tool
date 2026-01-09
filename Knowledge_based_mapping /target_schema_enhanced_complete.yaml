@@ -1,0 +1,5314 @@
+# =============================================================================
+# ARIS VSaaS TARGET SCHEMA - ENHANCED FOR AI MAPPING
+# =============================================================================
+# Version: 2.0
+# Purpose: Provide AI with comprehensive mapping guidance including grain
+#          reconciliation, column classification, and calculation sequence
+# Generated: All 32 tables with full descriptions
+# =============================================================================
+
+metadata:
+  schema_name: aris_vsaas_db
+  version: "2.0"
+  purpose: "AI-assisted field mapping with grain-aware transformations"
+  total_tables: 32
+
+# =============================================================================
+# MAPPING CLASSIFICATION DEFINITIONS
+# =============================================================================
+column_classifications:
+  GRAIN_DIMENSION:
+    description: "Part of the composite primary key - used in GROUP BY"
+    maps_from: "Source dimension columns or derived classifications"
+    aggregation: "None - these define the grouping level"
+    
+  GRAIN_MEASURE:
+    description: "Numeric values aggregated to the grain level"
+    maps_from: "Source transaction amounts/counts"
+    aggregation: "SUM() or COUNT(*)"
+    
+  DERIVED_POST_AGG:
+    description: "Calculated AFTER aggregation from other mapped columns"
+    maps_from: "Formula using other target columns"
+    aggregation: "Calculate after GROUP BY completes"
+    
+  DENORMALIZED:
+    description: "Copied from dimension tables via JOIN for reporting convenience"
+    maps_from: "Lookup table via FK relationship"
+    aggregation: "MAX() or FIRST() in GROUP BY"
+    
+  CONSTANT:
+    description: "Hardcoded value based on source system"
+    maps_from: "Configuration/constant value"
+    aggregation: "Literal value in SELECT"
+    
+  METADATA:
+    description: "Audit/system fields populated by ETL"
+    maps_from: "ETL process (now(), version counter)"
+    aggregation: "None - set by ETL"
+
+# =============================================================================
+# TABLES
+# =============================================================================
+tables:
+
+  # ---------------------------------------------------------------------------
+  # TABLE: client_product_subscriptions
+  # ---------------------------------------------------------------------------
+  client_product_subscriptions:
+    type: TABLE
+    domain: general
+    description: "Client product subscriptions - tracks which clients have which products activated for adoption analysis"
+    
+    # Primary Key
+    pk: subscription_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per subscription."
+      dimension_count: 1
+      grain_columns: ['subscription_id']
+    
+    # Measures
+    measures: ['monthly_fee', 'setup_fee_charged', 'lifetime_revenue', 'monthly_recurring_revenue']
+    aggregation_notes: "No aggregation - each subscription is unique."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 41
+      GRAIN_DIMENSION: 27
+      GRAIN_MEASURE: 5
+      DERIVED_POST_AGG: 3
+      DENORMALIZED: 3
+      METADATA: 3
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      subscription_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this subscription - primary key"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      product_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_product_catalog"
+      product_category:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Product category - denormalized"
+      product_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Product type - denormalized"
+      location_merchant_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Specific location if product is location-level"
+      location_name:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Location name - denormalized"
+      subscription_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date client subscribed to product"
+      activation_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date product went live"
+      first_usage_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "First time client actually used product"
+      cancellation_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date subscription was canceled"
+      cancellation_reason:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Why canceled: price, not_used, switched_provider, churned'"
+      subscription_status:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Current status: active, cancelled, suspended, trial'"
+      is_trial:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Is this a trial: 1=yes, 0=no'"
+      trial_end_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "When trial ends"
+      contract_term_months:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Contract length in months"
+      auto_renew:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Auto-renewal enabled: 1=yes, 0=no'"
+      sales_channel:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'How sold: inbound, outbound, self_serve, upsell, cross_sell'"
+      sales_rep_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Sales rep who sold this"
+      adoption_cohort:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'When adopted: onboarding, early_adopter, late_adopter'"
+      was_bundled:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Part of bundle: 1=yes, 0=no'"
+      bundle_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Bundle ID if applicable"
+      client_state:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client state - denormalized"
+      client_region:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client region - denormalized"
+      vertical:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client vertical - denormalized"
+      transaction_fee_flat:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Flat transaction fee"
+      # --- GRAIN_MEASURE ---
+      transaction_fee_bps:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Transaction fee for this subscription"
+      monthly_fee:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "fee paid on monthly basis by the customer"
+      setup_fee_charged:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Setup fee charged"
+      lifetime_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total revenue from this subscription"
+      monthly_recurring_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Current MRR"
+      # --- DERIVED_POST_AGG ---
+      avg_monthly_usage_count:
+        type: "UInt32"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Average monthly usage count"
+      discount_percentage:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Discount applied"
+      avg_monthly_usage_volume:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Average monthly usage volume"
+      # --- DENORMALIZED ---
+      client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Client name - denormalized"
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Platform name - denormalized"
+      product_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Product name - denormalized"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+      version:
+        type: "UInt32"
+        key: null
+        classification: METADATA
+        desc: "Version for ReplacingMergeTree"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: crm_opportunities
+  # ---------------------------------------------------------------------------
+  crm_opportunities:
+    type: OPERATIONS
+    domain: crm
+    description: "Sales opportunities for existing clients - tracks upsells, cross-sells, and additional product opportunities"
+    
+    # Primary Key
+    pk: opportunity_id
+    
+    # Grain Definition
+    grain:
+      type: transaction
+      human_readable: "One row per sales opportunity."
+      dimension_count: 1
+      grain_columns: ['opportunity_id']
+    
+    # Measures
+    measures: ['estimated_value_annual', 'probability_pct']
+    aggregation_notes: "No aggregation - each opportunity is unique."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 16
+      GRAIN_DIMENSION: 11
+      GRAIN_MEASURE: 2
+      DENORMALIZED: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      opportunity_id:
+        type: "UInt64"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this opportunity - primary key"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients if existing client - empty for prospects"
+      prospect_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to saas_clients_unattached if prospect - empty for existing clients"
+      opportunity_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Type: new_client, upsell, cross_sell, renewal, expansion'"
+      stage:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Sales stage: prospect, qualified, demo, proposal, negotiation, closed_won, closed_lost'"
+      expected_close_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Projected close date"
+      actual_close_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Actual close date if closed"
+      owner_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to sales_teams - opportunity owner"
+      competitive_vendor:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Competing vendor if applicable"
+      notes:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Opportunity notes"
+      # --- GRAIN_MEASURE ---
+      estimated_value_annual:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Projected annual value - pipeline value calculation"
+      probability_pct:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Percentage likelihood of closing: 75.00 = 75% - weighted pipeline"
+      # --- DENORMALIZED ---
+      opportunity_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Descriptive name for this opportunity"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: daily_payment_aggregates
+  # ---------------------------------------------------------------------------
+  daily_payment_aggregates:
+    type: FACT_DAILY
+    domain: payments
+    description: "daily_payment_aggregates table"
+    
+    # Primary Key
+    pk: location_merchant_id
+    
+    # Grain Definition
+    grain:
+      type: daily_fact
+      human_readable: "One row per unique combination of date + entity hierarchy (platform/client/location/device) + processor + pricing + payment method attributes + channel + transaction type. Highly granular fact table with 35 dimensions."
+      dimension_count: 35
+      grain_columns: ['aggregate_date', 'platform_id', 'client_id', 'location_merchant_id', 'processor_mid', 'sub_mid_id', 'device_id', 'device_vendor', 'device_model', 'processor_id', 'pricing_model_applied', 'specific_rate_bps', 'specific_flat_fee_cents', 'specific_interchange_bps', 'payment_method_category', 'card_network', 'card_type', 'card_product_type', 'card_product_tier', 'card_regulation', 'ach_type', 'bank_account_type', 'wallet_provider', 'bnpl_provider', 'card_presence', 'entry_mode', 'channel_type', 'channel_subtype', 'transaction_type', 'is_recurring', 'interchange_data_level', 'decline_reason_code', 'location_city', 'location_state', 'location_region']
+    
+    # Measures
+    measures: ['transaction_count', 'gross_volume', 'refund_count', 'refund_volume', 'authorization_count', 'authorization_attempted_count', 'authorization_approved_count', 'authorization_declined_count', 'authorization_approved_volume', 'chargeback_count', 'chargeback_volume', 'chargeback_lost_count', 'chargeback_won_count', 'chargeback_pending_count', 'chargeback_fees', 'chargeback_lost_volume', 'avg_ticket_size', 'interchange_cost', 'network_assessment_cost', 'processor_markup_cost', 'processor_per_txn_fee_cost', 'total_cost_to_processor', 'platform_processing_fee_rev', 'surcharge_collected', 'gross_margin_amount', 'downgrade_count', 'downgrade_volume', 'downgrade_cost']
+    aggregation_notes: "Source transactions must be aggregated by ALL grain columns. Use SUM for counts and volumes. Calculate rates/margins AFTER aggregation."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 77
+      GRAIN_DIMENSION: 38
+      GRAIN_MEASURE: 28
+      DERIVED_POST_AGG: 6
+      DENORMALIZED: 3
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      aggregate_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Daily bucket date for payment activity (typically derived from Stripe charge created timestamp)."
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms; internal platform identifier for analytics joins."
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients; internal client identifier (Stripe customer requires crosswalk)."
+      location_merchant_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to merchant_locations; location grain for reporting (may be unmapped for Stripe if no MID/location)."
+      location_name:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Denormalized location name (derive via join to merchant_locations)."
+      processor_mid:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Processor merchant ID (classic MID). Often unavailable for Stripe Connect; may be blank/unmapped."
+      sub_mid_id:
+        type: "String         default ''"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to merchant_sub_mids; sub-merchant grain for marketplaces (may be blank for Stripe)."
+      device_id:
+        type: "String         default ''"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to payment_devices; terminal/device identifier (usually not available in Stripe unless using Stripe Terminal)."
+      device_vendor:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Denormalized device vendor/manufacturer (from payment_devices)."
+      device_model:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Denormalized device model (from payment_devices)."
+      processor_id:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Standardized processor identifier; for Stripe use constant PROC-STRIPE., mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      pricing_model_applied:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Pricing model applied for margin/cost calculations (config/enrichment, not raw Stripe).'"
+      payment_method_category:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "High-level payment method category (card/ach/wallet/bnpl) derived from transaction/payment method details."
+      card_network:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Card network/brand (e.g., visa, mastercard) derived from card brand.'"
+      card_type:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Card funding type (credit/debit/prepaid) derived from card funding where available."
+      card_product_type:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Card product type (if available via enrichment; often unavailable in Stripe raw)."
+      card_product_tier:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Card product tier (if available via enrichment; often unavailable in Stripe raw)."
+      card_regulation:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Card regulation indicator (regulated/unregulated) if available; commonly enrichment."
+      ach_type:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "ACH rail/type if applicable (may be unavailable without ACH metadata)."
+      bank_account_type:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Bank account type (checking/savings) if applicable (often unavailable in Stripe raw)."
+      wallet_provider:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Digital wallet provider (apple_pay/google_pay) if present in payment method details."
+      bnpl_provider:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "BNPL provider (klarna/affirm/etc) if present; otherwise unmapped."
+      card_presence:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Card present/not-present indicator (may require Stripe Terminal or channel inference)."
+      entry_mode:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Card entry mode (chip/contactless/manual) if available; otherwise unmapped."
+      channel_type:
+        type: "String         default 'unknown'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Channel category (online/retail/mobile/unknown); derived/enriched."
+      channel_subtype:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Channel subtype (more detailed categorization); derived/enriched."
+      transaction_type:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Transaction type (sale/refund/auth/etc) derived from Stripe object semantics and status."
+      is_recurring:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Recurring indicator derived from invoice/subscription linkage; not always available for one-time charges."
+      decline_reason_code:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Decline/failure reason code derived from Stripe failure_code/outcome fields where available."
+      interchange_data_level:
+        type: "String         default 'L1'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Interchange data level assumed (L1/L2/L3) typically from statement/enrichment."
+      interchange_data_level_qualified:
+        type: "String         default 'L1'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Qualified interchange data level (statement/enrichment)."
+      interchange_qualification_gap:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Qualification gap explanation (statement/enrichment)."
+      location_city:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Denormalized city for location (from merchant_locations/location_region)."
+      location_state:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Denormalized state for location (from merchant_locations/location_region)."
+      location_region:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Denormalized region for location (from location_region reference)."
+      specific_rate_bps:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Specific rate in basis points for this pricing model"
+      specific_flat_fee_cents:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Specific flat fee in cents for this pricing model"
+      specific_interchange_bps:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Specific interchange rate in basis points"
+      # --- GRAIN_MEASURE ---
+      transaction_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of base transactions aggregated to this grain (COUNT)."
+      refund_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Count of refunds aggregated to this grain (from refunds/disputes where available)."
+      authorization_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Count of authorizations if modeled; often unavailable in Stripe exports unless explicitly captured."
+      authorization_attempted_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Authorization attempts count (if captured); typically not available in Stripe unless explicitly modeled."
+      authorization_approved_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Approved authorizations count (if captured); often unavailable in Stripe raw."
+      authorization_declined_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Declined authorizations count (if captured); often unavailable in Stripe raw."
+      chargeback_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Chargeback/dispute count (requires disputes source; may be unmapped)."
+      chargeback_lost_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Lost chargeback/dispute count (requires disputes source)."
+      chargeback_won_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Won chargeback/dispute count (requires disputes source)."
+      chargeback_pending_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Pending chargeback/dispute count (requires disputes source)."
+      downgrade_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Count of downgraded transactions (statement concept; often not available for Stripe)."
+      gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total gross payment volume (amount_captured / 100.0)"
+      refund_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total refund volume"
+      authorization_approved_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total approved authorization volume"
+      chargeback_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total chargeback/dispute volume"
+      chargeback_fees:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total chargeback fees incurred"
+      chargeback_lost_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Volume of lost chargebacks"
+      avg_ticket_size:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Average transaction amount (gross_volume / transaction_count)"
+      interchange_cost:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total interchange cost"
+      network_assessment_cost:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Network assessment fees"
+      processor_markup_cost:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Processor markup fees"
+      processor_per_txn_fee_cost:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Per-transaction processor fees"
+      total_cost_to_processor:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total cost paid to processor"
+      platform_processing_fee_rev:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Platform processing fee revenue"
+      surcharge_collected:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Surcharge amount collected from customer"
+      gross_margin_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Gross margin in dollars"
+      downgrade_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Volume of downgraded transactions"
+      downgrade_cost:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Cost of interchange downgrades"
+      # --- DERIVED_POST_AGG ---
+      surcharge_enabled:
+        type: "UInt8          default 0"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Surcharge enabled flag (config-derived)."
+      interchange_rate_bps:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Effective interchange rate in basis points"
+      network_assessment_rate_bps:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Network assessment rate in basis points"
+      processor_markup_rate_bps:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Processor markup rate in basis points"
+      gross_margin_bps:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Gross margin in basis points"
+      effective_rate_to_client:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Effective rate charged to client"
+      # --- DENORMALIZED ---
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Denormalized platform name (derive via join to platforms; not sourced from Stripe)."
+      client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Denormalized client name (derive via join to platform_clients; not sourced from Stripe)."
+      processor_name:
+        type: "String         default ''"
+        key: null
+        classification: DENORMALIZED
+        desc: "Standardized processor name; for Stripe use constant StripeConnect., mapping_rules: [{if_source_system: stripe, value: StripeConnect, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Warehouse record creation timestamp (audit field)."
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Warehouse record update timestamp (audit field)."
+
+  # ---------------------------------------------------------------------------
+  # TABLE: disbursements
+  # ---------------------------------------------------------------------------
+  disbursements:
+    type: TRANSACTION
+    domain: payments
+    description: "Disbursement transactions (money out) - tracks when platform sends funds to clients, vendors, or other recipients"
+    
+    # Primary Key
+    pk: source_client_id
+    
+    # Grain Definition
+    grain:
+      type: daily_fact
+      human_readable: "One row per disbursement date + platform + source client. Outbound money flows."
+      dimension_count: 3
+      grain_columns: ['disbursement_date', 'platform_id', 'source_client_id']
+    
+    # Measures
+    measures: ['disbursement_count', 'gross_amount', 'processing_fee', 'net_amount', 'failed_count', 'returned_count']
+    aggregation_notes: "Aggregate individual disbursement transactions by date and client."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 17
+      GRAIN_DIMENSION: 6
+      GRAIN_MEASURE: 6
+      DENORMALIZED: 2
+      CONSTANT: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      disbursement_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date disbursement was initiated"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      source_client_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients - originating client if applicable"
+      destination_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Recipient type: vendor, sub_merchant, affiliate, employee - categorizes disbursement purpose'"
+      disbursement_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Purpose: payout, commission, split_payment, refund, vendor_payment'"
+      disbursement_method:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Method: ach, wire, check, instant_transfer - determines speed and cost'"
+      # --- GRAIN_MEASURE ---
+      disbursement_count:
+        type: "UInt32"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of individual disbursements in this batch"
+      failed_count:
+        type: "UInt32   default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of failed disbursements - indicates account issues"
+      returned_count:
+        type: "UInt32   default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of returned disbursements - indicates invalid accounts"
+      gross_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total disbursement amount before fees"
+      processing_fee:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Fees for processing disbursements"
+      net_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Net amount disbursed: gross_amount - processing_fee"
+      # --- DENORMALIZED ---
+      source_client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Source client name - denormalized"
+      processor_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Processor name - denormalized, mapping_rules: [{if_source_system: stripe, value: StripeConnect, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      # --- CONSTANT ---
+      processor_id:
+        type: "String"
+        key: FK
+        classification: CONSTANT
+        desc: "Foreign key to processors - which processor handled disbursement, mapping_rules: [ {if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.},"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: hardware_lease_payments
+  # ---------------------------------------------------------------------------
+  hardware_lease_payments:
+    type: FACT
+    domain: hardware
+    description: "Individual lease payment transactions - tracks payment history and delinquencies for hardware leases"
+    
+    # Primary Key
+    pk: lease_id
+    
+    # Grain Definition
+    grain:
+      type: transaction
+      human_readable: "One row per lease + payment number."
+      dimension_count: 2
+      grain_columns: ['lease_id', 'payment_number']
+    
+    # Measures
+    measures: ['scheduled_payment_amount', 'actual_payment_amount', 'late_fee']
+    aggregation_notes: "No aggregation - each payment is unique."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 20
+      GRAIN_DIMENSION: 14
+      GRAIN_MEASURE: 3
+      DENORMALIZED: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      lease_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to hardware_leases - which lease this payment belongs to"
+      payment_number:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Sequential payment number: 1, 2, 3, etc. - tracks payment order'"
+      payment_year:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Year payment was due - used for reporting"
+      payment_month:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Month (1-12) payment was due - used for reporting"
+      payment_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date payment was actually received"
+      payment_due_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date payment was originally due - used to calculate lateness"
+      payment_received_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date payment was received - NULL if not yet paid"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms - denormalized"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients - denormalized"
+      location_merchant_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to merchant_locations - denormalized"
+      product_name:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Product name - denormalized for reporting"
+      device_serial_number:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Device serial number - denormalized for reporting"
+      payment_status:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Status: paid, pending, late, missed, waived - tracks collection'"
+      days_late:
+        type: "UInt16         default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Number of days payment was late: payment_received_date - payment_due_date'"
+      # --- GRAIN_MEASURE ---
+      scheduled_payment_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Expected payment amount per lease contract"
+      actual_payment_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Actual amount paid - may differ if partial payment"
+      late_fee:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Late fee charged if payment was late - additional revenue"
+      # --- DENORMALIZED ---
+      client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Client name - denormalized for reporting"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: hardware_leases
+  # ---------------------------------------------------------------------------
+  hardware_leases:
+    type: OPERATIONS
+    domain: hardware
+    description: "Hardware device leases - tracks recurring lease revenue and contract management"
+    
+    # Primary Key
+    pk: lease_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per lease contract."
+      dimension_count: 1
+      grain_columns: ['lease_id']
+    
+    # Measures
+    measures: ['monthly_lease_payment', 'total_lease_revenue', 'total_paid_to_date', 'remaining_lease_value']
+    aggregation_notes: "No aggregation - each lease is unique."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 31
+      GRAIN_DIMENSION: 19
+      GRAIN_MEASURE: 6
+      DERIVED_POST_AGG: 1
+      DENORMALIZED: 3
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      lease_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this lease contract - primary key"
+      lease_start_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date lease contract began - start of recurring revenue"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients - lessee"
+      location_merchant_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to merchant_locations - where device is deployed"
+      product_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to product catalog - leased device SKU"
+      product_category:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Product category - denormalized"
+      device_serial_number:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Serial number of leased device - links to payment_devices"
+      device_vendor:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Device manufacturer - denormalized"
+      device_model:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Device model - denormalized"
+      lease_term_months:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Length of lease contract in months - typically 12, 24, 36, or 48 months'"
+      has_buyout_option:
+        type: "UInt8          default 1"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Client has option to purchase at end: 1=yes, 0=no'"
+      lease_status:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Status: active, completed, terminated_early, defaulted - tracks contract lifecycle'"
+      early_termination_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date lease was terminated early if applicable"
+      buyout_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date client exercised buyout option if applicable"
+      default_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date lease went into default due to non-payment"
+      notes:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Additional notes about the lease"
+      buyout_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Purchase price at end of lease if buyout option exists"
+      early_termination_fee:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Fee charged for early termination"
+      # --- GRAIN_MEASURE ---
+      payments_made_count:
+        type: "UInt16         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of payments received to date - tracks payment progress"
+      payments_remaining_count:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of payments remaining until lease end"
+      monthly_lease_payment:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Monthly payment amount - recurring revenue"
+      total_lease_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total revenue over lease term: monthly_lease_payment × lease_term_months"
+      total_paid_to_date:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Cumulative amount paid: payments_made_count × monthly_lease_payment"
+      remaining_lease_value:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Remaining revenue: payments_remaining_count × monthly_lease_payment"
+      # --- DERIVED_POST_AGG ---
+      lease_end_date:
+        type: "Date"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Date lease contract ends - calculated from start date and term"
+      # --- DENORMALIZED ---
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Platform name - denormalized"
+      client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Client name - denormalized"
+      product_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Product name - denormalized"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: hardware_sales
+  # ---------------------------------------------------------------------------
+  hardware_sales:
+    type: OPERATIONS
+    domain: hardware
+    description: "Hardware device sales transactions - tracks one-time device sales revenue and profitability"
+    
+    # Primary Key
+    pk: sale_id
+    
+    # Grain Definition
+    grain:
+      type: transaction
+      human_readable: "One row per sale transaction."
+      dimension_count: 1
+      grain_columns: ['sale_id']
+    
+    # Measures
+    measures: ['quantity', 'total_sale_price', 'total_cost', 'gross_profit', 'agent_commission_amount', 'platform_net_after_commission']
+    aggregation_notes: "No aggregation - each sale is unique."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 33
+      GRAIN_DIMENSION: 20
+      GRAIN_MEASURE: 6
+      DERIVED_POST_AGG: 2
+      DENORMALIZED: 3
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      sale_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this sale - primary key"
+      sale_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date sale was completed - revenue recognition date"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients - which client purchased device"
+      location_merchant_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to merchant_locations - where device will be deployed"
+      location_name:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Location name - denormalized for reporting"
+      product_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to product catalog - which device SKU was sold"
+      product_category:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Product category: terminal, reader, pos_system - groups similar products'"
+      product_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Specific product type - more granular classification"
+      device_serial_number:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Serial number of device sold - links to payment_devices table"
+      device_vendor:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Device manufacturer - denormalized for analysis"
+      device_model:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Device model - denormalized for analysis"
+      shipping_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date device was shipped to client"
+      delivery_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date device was delivered to client"
+      installation_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date device was installed and activated"
+      sale_status:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Status: completed, shipped, returned, refunded - tracks fulfillment'"
+      return_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date device was returned if applicable"
+      notes:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Additional notes about the sale"
+      unit_sale_price:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Price per unit charged to client - determines revenue"
+      unit_cost:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Cost per unit to platform - determines profitability"
+      # --- GRAIN_MEASURE ---
+      quantity:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "'Number of units sold - typically 1, but can be bulk orders'"
+      total_sale_price:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total sale amount: quantity × unit_sale_price"
+      total_cost:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total cost: quantity × unit_cost"
+      gross_profit:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Profit before commissions: total_sale_price - total_cost"
+      agent_commission_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Sales commission amount: gross_profit × agent_commission_pct"
+      platform_net_after_commission:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Net profit after commission: gross_profit - agent_commission_amount"
+      # --- DERIVED_POST_AGG ---
+      margin_percentage:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Gross margin: (gross_profit / total_sale_price) × 100"
+      agent_commission_pct:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Sales commission percentage if applicable"
+      # --- DENORMALIZED ---
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Platform name - denormalized for reporting"
+      client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Client name - denormalized for reporting"
+      product_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Product name - denormalized for reporting"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: implementation_projects
+  # ---------------------------------------------------------------------------
+  implementation_projects:
+    type: OPERATIONS
+    domain: crm
+    description: "Implementation projects including processor migrations"
+    
+    # Primary Key
+    pk: project_id
+    
+    # Grain Definition
+    grain:
+      type: transaction
+      human_readable: "One row per project."
+      dimension_count: 1
+      grain_columns: ['project_id']
+    
+    # Measures
+    measures: ['estimated_monthly_volume', 'projected_monthly_impact']
+    aggregation_notes: "No aggregation - each project is unique."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 22
+      GRAIN_DIMENSION: 14
+      GRAIN_MEASURE: 2
+      DERIVED_POST_AGG: 3
+      DENORMALIZED: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      project_id:
+        type: "UInt64"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      platform_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      client_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      project_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      project_status:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      is_processor_migration:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      old_processor_id:
+        type: "Nullable(String)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      new_processor_id:
+        type: "Nullable(String)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      planned_start_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      actual_start_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      expected_go_live_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      actual_go_live_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      project_manager_id:
+        type: "UInt64"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      notes:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      # --- GRAIN_MEASURE ---
+      estimated_monthly_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Projected monthly processing volume in dollars"
+      projected_monthly_impact:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Projected monthly revenue impact of migration"
+      # --- DERIVED_POST_AGG ---
+      migration_percentage:
+        type: "UInt8          default 0"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "''"
+      old_processor_effective_rate:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Effective rate with old processor"
+      new_processor_effective_rate:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Effective rate with new processor"
+      # --- DENORMALIZED ---
+      project_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "''"
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "''"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: lending_loans
+  # ---------------------------------------------------------------------------
+  lending_loans:
+    type: ENTITY
+    domain: lending
+    description: "Merchant capital loans and advances (MCA, term loans, BNPL) - embedded finance product leveraging payment data for underwriting"
+    
+    # Primary Key
+    pk: loan_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per loan. Master record for each MCA or term loan."
+      dimension_count: 1
+      grain_columns: ['loan_id']
+    
+    # Measures
+    measures: ['principal_amount', 'total_payback_amount', 'current_balance_remaining', 'total_paid_to_date', 'gross_revenue', 'net_revenue']
+    aggregation_notes: "No aggregation - each loan is unique."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 49
+      GRAIN_DIMENSION: 36
+      GRAIN_MEASURE: 6
+      DERIVED_POST_AGG: 3
+      DENORMALIZED: 2
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      loan_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this loan/advance - primary key"
+      loan_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Type of financing: merchant_cash_advance, term_loan, line_of_credit, bnpl - determines repayment structure'"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients - which client received this loan"
+      location_merchant_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Specific location for loan if applicable - may be empty for client-level loans"
+      vertical:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Industry vertical - denormalized for vertical-specific portfolio analysis"
+      client_state:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client state - denormalized for geographic portfolio analysis"
+      client_region:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client region - denormalized for regional analysis"
+      origination_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date loan application was approved"
+      funding_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date funds were disbursed to merchant - start of loan term and repayment"
+      first_payment_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date first payment was due or collected"
+      maturity_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Expected full repayment date based on terms"
+      repayment_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'How loan is repaid: daily_percentage, fixed_daily, weekly, monthly'"
+      term_length_days:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Loan term in days - typical range 90-365 days for short-term capital"
+      estimated_term_months:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Estimated term in months for reporting purposes"
+      loan_status:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Current status: active, paid_off, defaulted, in_collections, charged_off - primary performance indicator'"
+      days_outstanding:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Number of days since funding - used for repayment velocity analysis"
+      days_past_due:
+        type: "UInt16   default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'For fixed payment loans, days since missed payment - delinquency metric'"
+      paid_off_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Actual date loan was paid off - NULL for active loans"
+      default_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date loan went into default - NULL for performing loans"
+      charged_off_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date loan was written off as loss"
+      underwriting_score:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Internal underwriting score (0-1000) - higher = lower risk"
+      risk_tier:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Risk classification: A, B, C, D - determines pricing'"
+      client_credit_score:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Business credit score at approval if used"
+      is_first_loan:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'First loan to this client: 1=yes, 0=no - affects risk assessment'"
+      is_renewal:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Renewal of previous loan: 1=yes, 0=no - lower risk than first-time'"
+      is_defaulted:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Loan in default: 1=yes, 0=no - quick filter'"
+      is_performing:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Loan performing as expected: 1=yes, 0=no - health indicator'"
+      notes:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Additional notes about the loan"
+      daily_ach_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Fixed daily ACH amount for term loans"
+      total_principal_paid:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Principal portion paid - excludes interest/fees"
+      total_interest_paid:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Interest portion paid"
+      origination_fee:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "One-time origination fee charged - upfront revenue"
+      total_interest_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Total interest revenue: total_payback_amount - principal_amount"
+      cost_of_capital:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Cost to platform of capital lent - determines profitability"
+      default_probability:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Predicted default probability: 0.05 = 5% chance - from model"
+      # --- GRAIN_MEASURE ---
+      principal_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Principal amount advanced to merchant - initial loan value"
+      total_payback_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total amount merchant must repay - includes fees and factor rate"
+      current_balance_remaining:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Remaining balance owed - decreases as payments are made"
+      total_paid_to_date:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Cumulative amount paid so far"
+      gross_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total revenue: origination_fee + total_interest_revenue"
+      net_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Net profit: gross_revenue - cost_of_capital"
+      # --- DERIVED_POST_AGG ---
+      factor_rate:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Factor rate for MCA: 1.20 = merchant repays 120% of advance - typical range 1.10-1.50"
+      interest_rate_apr:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Annual interest rate for term loans - alternative to factor rate"
+      repayment_percentage:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Percentage of daily sales withheld for MCA repayment: 10.00 = 10%"
+      # --- DENORMALIZED ---
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Platform name - denormalized"
+      client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Client name - denormalized"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: lending_monthly_revenue
+  # ---------------------------------------------------------------------------
+  lending_monthly_revenue:
+    type: FACT_MONTHLY
+    domain: revenue
+    description: "Monthly revenue recognition for lending portfolio - tracks interest and fee revenue by loan for P&L reporting"
+    
+    # Primary Key
+    pk: loan_id
+    
+    # Grain Definition
+    grain:
+      type: monthly_fact
+      human_readable: "One row per month + loan. Monthly revenue recognition per loan."
+      dimension_count: 4
+      grain_columns: ['revenue_year', 'revenue_month', 'revenue_date', 'loan_id']
+    
+    # Measures
+    measures: ['principal_collected', 'interest_collected', 'fees_collected', 'total_collected', 'interest_revenue_recognized', 'fee_revenue', 'total_revenue_this_month']
+    aggregation_notes: "Aggregate loan payments to monthly grain per loan."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 25
+      GRAIN_DIMENSION: 14
+      GRAIN_MEASURE: 7
+      DENORMALIZED: 2
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      revenue_year:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Year for revenue recognition"
+      revenue_month:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Month (1-12) for revenue recognition"
+      revenue_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "First day of revenue month"
+      loan_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to lending_loans"
+      loan_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Loan type - denormalized"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients"
+      vertical:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Industry vertical - denormalized"
+      client_state:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client state - denormalized"
+      client_region:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client region - denormalized"
+      loan_status:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Loan status this month - denormalized"
+      days_past_due:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Days past due at month end - delinquency tracking"
+      balance_start_of_month:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Loan balance at start of month - used for interest calculation"
+      balance_end_of_month:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Loan balance at end of month - tracks paydown"
+      # --- GRAIN_MEASURE ---
+      principal_collected:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Principal payments collected this month"
+      interest_collected:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Interest payments collected this month"
+      fees_collected:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Fees collected this month (late fees, etc.)"
+      total_collected:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total payments collected: principal + interest + fees"
+      interest_revenue_recognized:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Interest revenue recognized for P&L (may differ from collected if accrual basis)"
+      fee_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Fee revenue recognized for P&L"
+      total_revenue_this_month:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total revenue recognized: interest_revenue_recognized + fee_revenue"
+      # --- DENORMALIZED ---
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Platform name - denormalized"
+      client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Client name - denormalized"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: location_region
+  # ---------------------------------------------------------------------------
+  location_region:
+    type: DIMENSION
+    domain: reference
+    description: "Geographic reference data - maps cities/states to regions for geographic analysis"
+    
+    # Primary Key
+    pk: location_id
+    
+    # Grain Definition
+    grain:
+      type: reference
+      human_readable: "One row per location."
+      dimension_count: 1
+      grain_columns: ['location_id']
+    
+    # Measures
+    measures: []
+    aggregation_notes: "Reference dimension for geographic enrichment."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 8
+      GRAIN_DIMENSION: 7
+      METADATA: 1
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      location_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this location - primary key"
+      city:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "City name"
+      state:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "State name"
+      state_code:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Two-letter state code"
+      zip:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "ZIP/postal code"
+      country:
+        type: "String   default 'USA'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Country"
+      region:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Geographic region: Northeast, Southeast, Midwest, West'"
+      # --- METADATA ---
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Last update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: mcc_codes
+  # ---------------------------------------------------------------------------
+  mcc_codes:
+    type: DIMENSION
+    domain: reference
+    description: "Merchant Category Codes reference - maps MCC codes to industries and verticals for categorization"
+    
+    # Primary Key
+    pk: mcc
+    
+    # Grain Definition
+    grain:
+      type: reference
+      human_readable: "One row per MCC code."
+      dimension_count: 1
+      grain_columns: ['mcc']
+    
+    # Measures
+    measures: []
+    aggregation_notes: "Reference dimension for vertical enrichment."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 6
+      GRAIN_DIMENSION: 5
+      METADATA: 1
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      mcc:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "4-digit MCC code - primary key"
+      category:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'High-level category: retail, food_service, professional_services'"
+      vertical:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Industry vertical: restaurant, healthcare, fitness, nonprofit'"
+      sub_vertical:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Sub-vertical for more granular classification"
+      description:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Plain English description of MCC code"
+      # --- METADATA ---
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Last update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: merchant_locations
+  # ---------------------------------------------------------------------------
+  merchant_locations:
+    type: DIMENSION
+    domain: reference
+    description: "Individual merchant locations and their associated merchant IDs (MIDs) - one location per MID, critical for location-level payment"
+    
+    # Primary Key
+    pk: location_merchant_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per location/MID."
+      dimension_count: 1
+      grain_columns: ['location_merchant_id']
+    
+    # Measures
+    measures: ['estimated_monthly_volume', 'estimated_monthly_txn_count']
+    aggregation_notes: "Reference dimension - join via location_merchant_id."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 30
+      GRAIN_DIMENSION: 23
+      GRAIN_MEASURE: 3
+      DENORMALIZED: 2
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      location_merchant_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this location/MID combination - primary key used throughout schema"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients - identifies which client owns this location"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "'Foreign key to platforms - denormalized for query performance, enables platform-level location analysis'"
+      location_dba_name:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "DBA name specific to this location if different from corporate name - important for multi-brand franchises"
+      processor_mid:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Merchant ID assigned by payment processor (classic MID). May be unavailable/blank for Stripe Connect depending on integration."
+      processor_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Standardized processor identifier for this location. For Stripe Connect use PROC-STRIPE., mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      location_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Internal location identifier for address management - may link to separate address table"
+      street_address:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Street address: '123 Main St, Suite 200' - used for verification and compliance checks'"
+      city:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "City name - enables city-level geographic analysis and market penetration reports"
+      state:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'State/province code - critical for state-specific compliance, tax rates, and market analysis'"
+      zip:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "ZIP/postal code - enables ZIP-level demographics and competitive analysis"
+      location_type:
+        type: "String         default 'physical'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Location type: physical (brick-and-mortar), virtual (online-only), mobile (food truck, mobile service) - determines applicable payment channels'"
+      mcc_code:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'4-digit Merchant Category Code - can vary by location for multi-vertical businesses (e.g., restaurant + bar)'"
+      accepts_card_present:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Can process in-person card transactions: 1=yes, 0=no - requires physical terminal equipment'"
+      accepts_card_not_present:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Can process phone/mail orders: 1=yes, 0=no - different interchange rates and risk profile than card-present'"
+      accepts_ecommerce:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Can process online transactions: 1=yes, 0=no - requires payment gateway integration'"
+      status:
+        type: "String         default 'active'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Current status: active, inactive, suspended, closed - filters operational locations in analytics'"
+      location_opened_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date physical location opened for business - predates payment processing for established businesses"
+      onboarding_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date location was onboarded to payment processing - start of relationship for payments analytics"
+      first_transaction_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Date of first successful transaction - measures onboarding effectiveness, lag indicates activation issues'"
+      last_transaction_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Most recent transaction date - used to identify dormant locations and processing trends"
+      closed_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date location ceased operations - used for churn analysis and location tenure calculations"
+      has_sub_mids:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Indicator if this MID has sub-MIDs beneath it: 1=yes, 0=no - common in marketplace and platform models'"
+      # --- GRAIN_MEASURE ---
+      estimated_monthly_txn_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "'Projected monthly transaction count - helps identify high-volume, low-ticket vs low-volume, high-ticket merchants'"
+      sub_mid_count:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of sub-MIDs under this location - tracks complexity of payment routing and reporting"
+      estimated_monthly_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Projected monthly processing volume in dollars - from merchant application"
+      # --- DENORMALIZED ---
+      location_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "'Descriptive location name: 'Main Street Store', 'Downtown Location' - used in client-facing reports'"
+      processor_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Standardized processor name for this location. For Stripe Connect use StripeConnect., mapping_rules: [{if_source_system: stripe, value: StripeConnect, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp - used by ReplacingMergeTree for deduplication"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: merchant_sub_mids
+  # ---------------------------------------------------------------------------
+  merchant_sub_mids:
+    type: DIMENSION
+    domain: reference
+    description: "Sub-merchant IDs under parent locations for marketplace and platform business models - enables sub-merchant performance tracking"
+    
+    # Primary Key
+    pk: sub_mid_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per sub-merchant ID."
+      dimension_count: 1
+      grain_columns: ['sub_mid_id']
+    
+    # Measures
+    measures: []
+    aggregation_notes: "Reference dimension - join via sub_mid_id."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 16
+      GRAIN_DIMENSION: 14
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      sub_mid_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this sub-merchant ID - primary key for sub-MID analytics"
+      location_merchant_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to parent merchant_locations - establishes MID hierarchy"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients - denormalized for query performance"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms - denormalized to enable platform-level sub-merchant analysis"
+      processor_sub_mid:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Sub-merchant ID assigned by payment processor. May be unavailable/blank for Stripe Connect depending on integration."
+      processor_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Standardized processor identifier handling this sub-MID. For Stripe Connect use PROC-STRIPE., mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      channel_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Payment channel type for this sub-MID: online, retail, mobile, etc - determines transaction characteristics'"
+      channel_description:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Detailed description of channel - provides context for channel type"
+      card_presence_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Card presence: card_present, card_not_present, ecommerce - affects interchange rates and fraud risk'"
+      status:
+        type: "String   default 'active'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Sub-merchant status: active, suspended, offboarded, under_review - filters active sub-merchants'"
+      activation_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date sub-merchant was activated - start of sub-merchant relationship"
+      first_transaction_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "First transaction processed for this sub-merchant - measures time-to-first-payment"
+      last_transaction_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Most recent transaction - identifies dormant sub-merchants for engagement campaigns"
+      deactivation_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date sub-merchant was deactivated - used for sub-merchant retention analysis"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: monthly_payment_residuals
+  # ---------------------------------------------------------------------------
+  monthly_payment_residuals:
+    type: FACT_MONTHLY
+    domain: payments
+    description: "monthly_payment_residuals table"
+    
+    # Primary Key
+    pk: location_merchant_id
+    
+    # Grain Definition
+    grain:
+      type: monthly_fact
+      human_readable: "One row per month + platform + client + location + processor. Monthly payment processing activity with P&L."
+      dimension_count: 7
+      grain_columns: ['residual_year', 'residual_month', 'residual_date', 'platform_id', 'client_id', 'location_merchant_id', 'processor_id']
+    
+    # Measures
+    measures: ['transaction_count', 'gross_volume', 'refund_count', 'refund_volume', 'chargeback_count', 'chargeback_volume', 'chargeback_fees', 'gross_revenue', 'interchange_fees', 'network_fees', 'processor_fees', 'other_fees', 'total_costs', 'net_revenue_to_platform', 'agent_commission_amount', 'platform_net_after_commission']
+    aggregation_notes: "Aggregate daily_payment_aggregates to monthly grain. Calculate MoM/YoY changes after aggregation."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 61
+      GRAIN_DIMENSION: 32
+      GRAIN_MEASURE: 16
+      DERIVED_POST_AGG: 8
+      DENORMALIZED: 3
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      residual_year:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      residual_month:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      residual_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      platform_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      client_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      client_legal_name:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      client_status:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      client_lifecycle_stage:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      client_tenure_months:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      location_merchant_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      location_name:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      processor_mid:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      location_city:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      location_state:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      location_region:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      mcc_code:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      vertical:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      sub_vertical:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      processor_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'', mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      processor_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      pricing_model:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      is_new_location:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      is_declining:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      is_at_risk:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      had_chargebacks:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      statement_source:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      statement_received_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      data_quality_score:
+        type: "UInt8          default 100"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      revenue_per_transaction:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Average revenue per transaction"
+      volume_mom_change_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Volume month-over-month change amount"
+      revenue_mom_change_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Revenue month-over-month change amount"
+      volume_yoy_change_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Volume year-over-year change amount"
+      # --- GRAIN_MEASURE ---
+      transaction_count:
+        type: "UInt64         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      refund_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      chargeback_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total gross payment volume"
+      refund_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total refund volume"
+      chargeback_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total chargeback volume"
+      chargeback_fees:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total chargeback fees"
+      gross_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Gross revenue before costs"
+      interchange_fees:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total interchange fees"
+      network_fees:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total network assessment fees"
+      processor_fees:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total processor fees"
+      other_fees:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Other miscellaneous fees"
+      total_costs:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total cost of processing"
+      net_revenue_to_platform:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Net revenue after all costs"
+      agent_commission_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Agent commission amount"
+      platform_net_after_commission:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Net revenue after commission"
+      # --- DERIVED_POST_AGG ---
+      had_high_refund_rate:
+        type: "UInt8"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "''"
+      avg_ticket:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Average transaction amount"
+      agent_commission_pct:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Agent commission percentage"
+      margin_percentage:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Gross margin percentage"
+      effective_rate_bps:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Effective rate in basis points"
+      volume_mom_change_pct:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Volume month-over-month change percentage"
+      revenue_mom_change_pct:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Revenue month-over-month change percentage"
+      volume_yoy_change_pct:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Volume year-over-year change percentage"
+      # --- DENORMALIZED ---
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+      client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+      processor_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "'', mapping_rules: [{if_source_system: stripe, value: StripeConnect, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "''"
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "''"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: monthly_residual_mid_details
+  # ---------------------------------------------------------------------------
+  monthly_residual_mid_details:
+    type: FACT_MONTHLY
+    domain: payments
+    description: "monthly_residual_mid_details table"
+    
+    # Primary Key
+    pk: location_merchant_id
+    
+    # Grain Definition
+    grain:
+      type: monthly_fact
+      human_readable: "One row per month + platform + client + location + processor + MID. Detailed card brand/type breakdown."
+      dimension_count: 8
+      grain_columns: ['residual_year', 'residual_month', 'residual_date', 'platform_id', 'client_id', 'location_merchant_id', 'processor_id', 'processor_mid']
+    
+    # Measures
+    measures: ['visa_transaction_count', 'visa_gross_volume', 'mastercard_transaction_count', 'mastercard_gross_volume', 'amex_transaction_count', 'amex_gross_volume', 'discover_transaction_count', 'discover_gross_volume', 'credit_transaction_count', 'credit_gross_volume', 'debit_transaction_count', 'debit_gross_volume', 'total_transaction_count', 'total_gross_volume']
+    aggregation_notes: "Aggregate daily data pivoted by card network and card type."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 41
+      GRAIN_DIMENSION: 18
+      GRAIN_MEASURE: 21
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      residual_year:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Year for this residual period"
+      residual_month:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Month (1-12) for this residual period"
+      residual_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "First day of residual month"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients"
+      location_merchant_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to merchant_locations"
+      processor_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to processors, mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      processor_mid:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Processor merchant ID"
+      statement_source:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Data source: processor_api, residual_report, manual_entry'"
+      data_quality_score:
+        type: "UInt8          default 100"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Data completeness score (0-100)"
+      has_complete_breakdown:
+        type: "UInt8          default 1"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Has full card brand/type breakdown: 1=yes, 0=no'"
+      other_network_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Total other network transaction volume"
+      prepaid_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Total prepaid card volume"
+      card_present_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Total card-present volume"
+      card_not_present_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Total card-not-present volume"
+      card_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Total card volume across all types"
+      ach_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Total ACH volume"
+      wallet_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Total digital wallet volume"
+      # --- GRAIN_MEASURE ---
+      visa_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of Visa transactions"
+      mastercard_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of Mastercard transactions"
+      amex_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of American Express transactions"
+      discover_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of Discover transactions"
+      other_network_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "'Number of other network transactions (JCB, UnionPay, etc.)'"
+      credit_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of credit card transactions"
+      debit_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of debit card transactions"
+      prepaid_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of prepaid card transactions"
+      card_present_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of card-present (in-person) transactions"
+      card_not_present_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of card-not-present (phone/mail) transactions"
+      card_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total card transactions across all types"
+      ach_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of ACH transactions"
+      wallet_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "'Number of digital wallet transactions (Apple Pay, Google Pay)'"
+      total_transaction_count:
+        type: "UInt32"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total transactions across all payment methods"
+      visa_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total Visa transaction volume"
+      mastercard_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total Mastercard transaction volume"
+      amex_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total American Express transaction volume"
+      discover_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total Discover transaction volume"
+      credit_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total credit card volume"
+      debit_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total debit card volume"
+      total_gross_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Total volume across all payment methods"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: monthly_subscription_revenue
+  # ---------------------------------------------------------------------------
+  monthly_subscription_revenue:
+    type: FACT_MONTHLY
+    domain: revenue
+    description: "Monthly SaaS subscription revenue by client and plan - tracks recurring software revenue separate from payment processing"
+    
+    # Primary Key
+    pk: subscription_plan_id
+    
+    # Grain Definition
+    grain:
+      type: monthly_fact
+      human_readable: "One row per month + platform + client. Monthly SaaS subscription revenue."
+      dimension_count: 3
+      grain_columns: ['revenue_month', 'platform_id', 'client_id']
+    
+    # Measures
+    measures: ['base_monthly_recurring_rev', 'discount_amount', 'net_monthly_recurring_rev']
+    aggregation_notes: "Each client has one subscription record per month."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 16
+      GRAIN_DIMENSION: 10
+      GRAIN_MEASURE: 3
+      DENORMALIZED: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      revenue_month:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "First day of revenue month - monthly recurring revenue recognition date"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients"
+      subscription_plan_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to subscription plans - which plan client is on"
+      subscription_tier:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Tier classification - denormalized"
+      billing_frequency:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Billing cycle: monthly, annual, quarterly'"
+      is_new_subscription:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'First month of subscription: 1=yes, 0=no - new MRR'"
+      is_upgrade:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Client upgraded plan this month: 1=yes, 0=no - expansion MRR'"
+      is_downgrade:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Client downgraded plan this month: 1=yes, 0=no - contraction MRR'"
+      is_churned:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Client churned this month: 1=yes, 0=no - churned MRR'"
+      # --- GRAIN_MEASURE ---
+      base_monthly_recurring_rev:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Base MRR before discounts - catalog price"
+      discount_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Discount applied to base MRR - promotional pricing"
+      net_monthly_recurring_rev:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Actual MRR recognized: base_monthly_recurring_rev - discount_amount"
+      # --- DENORMALIZED ---
+      subscription_plan_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "'Plan name: Starter, Professional, Enterprise - denormalized'"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: payment_devices
+  # ---------------------------------------------------------------------------
+  payment_devices:
+    type: TABLE
+    domain: general
+    description: "payment_devices table"
+    
+    # Primary Key
+    pk: device_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per device."
+      dimension_count: 1
+      grain_columns: ['device_id']
+    
+    # Measures
+    measures: ['last_30d_transaction_count', 'last_30d_error_count']
+    aggregation_notes: "Reference dimension with rolling metrics."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 31
+      GRAIN_DIMENSION: 24
+      GRAIN_MEASURE: 2
+      DERIVED_POST_AGG: 3
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      device_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique device/terminal identifier (internal primary key)."
+      sub_mid_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to merchant_sub_mids; sub-merchant this device is assigned to."
+      location_merchant_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to merchant_locations; physical/virtual location where device is deployed."
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients; owning client/merchant."
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms; owning platform/brand."
+      device_serial_number:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Hardware serial number from device inventory system."
+      device_vendor:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Device manufacturer/vendor (e.g., Verifone, Ingenico).'"
+      device_model:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Device model identifier (e.g., VX520).'"
+      device_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Device type/category (countertop, mobile, kiosk, pinpad, etc.).'"
+      supports_chip:
+        type: "UInt8    default 1"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'EMV chip support flag: 1=yes, 0=no.'"
+      supports_contactless:
+        type: "UInt8    default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Contactless/NFC support flag: 1=yes, 0=no.'"
+      supports_magstripe:
+        type: "UInt8    default 1"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Magstripe swipe support flag: 1=yes, 0=no.'"
+      supports_pin_entry:
+        type: "UInt8    default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'PIN entry support flag: 1=yes, 0=no.'"
+      device_status:
+        type: "String   default 'active'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Operational status (active, inactive, retired, lost, etc.).'"
+      acquisition_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date device was acquired/purchased by the company."
+      deployment_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date device was deployed to merchant/location."
+      last_maintenance_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Most recent maintenance/service date."
+      warranty_expiration_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Warranty expiration date for the hardware device."
+      ownership_type:
+        type: "String   default 'leased'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Ownership model (leased, owned, rented).'"
+      lease_end_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Lease end date if leased."
+      device_age_months:
+        type: "Nullable(UInt16)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Device age in months (NULL if unknown)."
+      is_upgrade_candidate:
+        type: "UInt8    default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Upgrade candidate flag based on age/errors/offline time: 1=yes, 0=no.'"
+      recommended_replacement:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Recommended replacement device model/SKU."
+      lease_monthly_payment:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Monthly lease payment if device is leased"
+      # --- GRAIN_MEASURE ---
+      last_30d_transaction_count:
+        type: "UInt32   default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Transactions processed by this device in last 30 days (derived)."
+      last_30d_error_count:
+        type: "UInt32   default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Error count in last 30 days (derived from device telemetry)."
+      # --- DERIVED_POST_AGG ---
+      first_transaction_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "First processed transaction date associated with this device (derived)."
+      last_transaction_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Most recent processed transaction date associated with this device (derived)."
+      last_30d_offline_hours:
+        type: "UInt16   default 0"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Offline hours in last 30 days (derived from device telemetry)."
+      # --- METADATA ---
+      created_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Warehouse record creation timestamp (audit field)."
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Warehouse record update timestamp (audit field)."
+
+  # ---------------------------------------------------------------------------
+  # TABLE: platform_clients
+  # ---------------------------------------------------------------------------
+  platform_clients:
+    type: DIMENSION
+    domain: reference
+    description: "Platform clients (customers) - businesses using the SaaS platform and potentially processing payments, core table for customer"
+    
+    # Primary Key
+    pk: client_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per client."
+      dimension_count: 1
+      grain_columns: ['client_id']
+    
+    # Measures
+    measures: ['location_count', 'mid_count']
+    aggregation_notes: "Reference dimension - join via client_id."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 25
+      GRAIN_DIMENSION: 19
+      GRAIN_MEASURE: 3
+      DENORMALIZED: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      client_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "'Unique identifier for this client (primary key). Stripe customer IDs map via a crosswalk, not directly.'"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms table - determines which product suite this client subscribed to"
+      client_legal_name:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Legal business name for contracts and compliance - may differ from DBA name"
+      client_dba_name:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Doing Business As name - alternate name client operates under, important for merchant account applications'"
+      client_type:
+        type: "String   default 'business'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Entity type: individual, business, nonprofit, government - determines applicable regulations and pricing'"
+      client_tier:
+        type: "String   default 'standard'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Service tier: free, starter, standard, pro, enterprise - drives feature access and pricing'"
+      headquarters_location_id:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Primary business location - used for geographic revenue analysis and state tax compliance"
+      industry_vertical:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Specific industry: restaurant, fitness, healthcare, retail, nonprofit - used for cohort comparisons and vertical benchmarks'"
+      mcc_code:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Merchant Category Code - 4-digit payment industry classification, determines interchange rates and processing rules'"
+      business_size:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Company size: solopreneur, small, medium, enterprise - helps identify expansion opportunities and appropriate product tiers'"
+      status:
+        type: "String   default 'active'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Current account status: active, suspended, churned, at_risk - primary filter for active client analytics'"
+      lifecycle_stage:
+        type: "String   default 'onboarding'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Current phase: onboarding, activated, mature, at_risk, churned - enables lifecycle-based analysis and intervention strategies'"
+      signup_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date client created account - used as cohort date for retention and LTV analysis"
+      subscription_start_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Date first paid subscription began - may differ from signup for trial users, marks true revenue start'"
+      payment_enabled_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date client activated payment processing - critical milestone for payment revenue analysis"
+      first_transaction_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date of first successful payment transaction - measures time from enable to active processing"
+      churn_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Date client canceled/churned - used for churn analysis and win-back campaigns, NULL for active clients'"
+      tax_id:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'EIN or SSN for tax reporting - required for 1099 generation, stored as string to preserve leading zeros'"
+      customer_success_manager_id:
+        type: "Nullable(UInt64)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "CSM assigned to this client - used for workload balancing and retention responsibility"
+      # --- GRAIN_MEASURE ---
+      account_executive_id:
+        type: "Nullable(UInt64)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Sales rep who closed this client - used for commission tracking and territory analysis"
+      location_count:
+        type: "UInt16   default 1"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of physical locations client operates - identifies multi-location opportunities for location-based products"
+      mid_count:
+        type: "UInt16   default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "'Number of merchant IDs client has - tracks payment processing scale, 0 means not yet processing'"
+      # --- DENORMALIZED ---
+      client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "'Primary business name - how client refers to themselves, used in dashboards and reports'"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp - used by ReplacingMergeTree for deduplication"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: platform_processor_relationships
+  # ---------------------------------------------------------------------------
+  platform_processor_relationships:
+    type: TABLE
+    domain: general
+    description: "Platform-processor relationships with data availability metadata"
+    
+    # Primary Key
+    pk: relationship_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per platform + processor."
+      dimension_count: 2
+      grain_columns: ['platform_id', 'processor_id']
+    
+    # Measures
+    measures: ['last_30d_volume', 'last_30d_transaction_count']
+    aggregation_notes: "Reference dimension with rolling metrics."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 30
+      GRAIN_DIMENSION: 19
+      GRAIN_MEASURE: 3
+      DERIVED_POST_AGG: 5
+      DENORMALIZED: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      relationship_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      platform_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      processor_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'', mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      relationship_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      relationship_status:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      handles_card_payments:
+        type: "UInt8          default 1"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      handles_ach_payments:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      handles_wallet_payments:
+        type: "UInt8          default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      data_availability_level:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      provides_interchange_detail:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      provides_client_detail:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      provides_channel_detail:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      provides_card_detail:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      pricing_model:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      activation_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      sunset_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      interchange_basis_points:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Interchange rate in basis points"
+      per_transaction_cents:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Per-transaction fee in cents"
+      flat_per_transaction_fee:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Flat per-transaction fee"
+      # --- GRAIN_MEASURE ---
+      provides_transaction_count:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      last_30d_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      last_30d_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Last 30 days processing volume"
+      # --- DERIVED_POST_AGG ---
+      flat_rate_percentage:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Flat rate percentage"
+      revenue_share_percentage:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Revenue share percentage"
+      qualified_rate:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Qualified rate"
+      mid_qualified_rate:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Mid-qualified rate"
+      non_qualified_rate:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Non-qualified rate"
+      # --- DENORMALIZED ---
+      processor_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "'', mapping_rules: [{if_source_system: stripe, value: StripeConnect, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "''"
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "''"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: platform_product_catalog
+  # ---------------------------------------------------------------------------
+  platform_product_catalog:
+    type: DIMENSION
+    domain: reference
+    description: "Master product catalog for all platform offerings - defines pricing, availability, and product relationships"
+    
+    # Primary Key
+    pk: product_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per product SKU."
+      dimension_count: 1
+      grain_columns: ['product_id']
+    
+    # Measures
+    measures: ['monthly_fee', 'setup_fee']
+    aggregation_notes: "Reference dimension - join via product_id."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 32
+      GRAIN_DIMENSION: 22
+      GRAIN_MEASURE: 3
+      DERIVED_POST_AGG: 2
+      DENORMALIZED: 2
+      METADATA: 3
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      product_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this product SKU - primary key"
+      product_code:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Short product code for internal reference"
+      product_description:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Detailed product description"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms - which platform offers this product"
+      product_category:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'High-level category: payments, software, hardware, lending, analytics'"
+      product_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Specific type: payment_processing, subscription_software, terminal, integration'"
+      product_tier:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Tier level: starter, professional, enterprise'"
+      is_core_product:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Included in base platform: 1=yes, 0=no'"
+      is_add_on:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Available as add-on: 1=yes, 0=no'"
+      requires_product_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Prerequisite product ID if any"
+      pricing_model:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Pricing structure: flat_monthly, per_transaction, percentage, tiered, usage_based'"
+      volume_tiers:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "JSON string with tier breakpoints"
+      available_for_verticals:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Comma-separated verticals"
+      available_channels:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Comma-separated channels"
+      compliance_required:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Required compliance: PCI, GDPR, AML'"
+      launch_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date product became available"
+      sunset_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date product will be discontinued"
+      is_active:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Currently available: 1=yes, 0=no'"
+      is_beta:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Still in beta: 1=yes, 0=no'"
+      sales_priority:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Sales priority (1-10)"
+      transaction_fee_flat:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Flat fee per transaction"
+      minimum_monthly_fee:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Minimum monthly charge"
+      # --- GRAIN_MEASURE ---
+      transaction_fee_bps:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "'Transaction fee in basis points: 290 = 2.9%'"
+      monthly_fee:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Base monthly subscription fee"
+      setup_fee:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "One-time setup fee"
+      # --- DERIVED_POST_AGG ---
+      commission_percentage:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Sales commission rate"
+      target_attach_rate:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Target percentage of clients that should have this product"
+      # --- DENORMALIZED ---
+      product_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Product name shown to clients"
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Platform name - denormalized"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+      version:
+        type: "UInt32"
+        key: null
+        classification: METADATA
+        desc: "Version for ReplacingMergeTree"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: platforms
+  # ---------------------------------------------------------------------------
+  platforms:
+    type: DIMENSION
+    domain: reference
+    description: "Product platforms and brands within the SaaS company - enables multi-brand performance tracking and vertical segmentation"
+    
+    # Primary Key
+    pk: saas_company_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per platform/brand."
+      dimension_count: 1
+      grain_columns: ['platform_id']
+    
+    # Measures
+    measures: []
+    aggregation_notes: "Reference dimension - join via platform_id."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 14
+      GRAIN_DIMENSION: 11
+      DENORMALIZED: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      platform_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this platform/brand - used throughout schema as foreign key"
+      saas_company_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Parent SaaS company that owns this platform - enables roll-up reporting across all platforms"
+      platform_brand:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Brand name if different from platform name - used for white-label or rebranded offerings"
+      platform_legal_name:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Legal entity name if platform operates as separate LLC - needed for regulatory filings"
+      vertical_focus:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Primary industry vertical this platform serves - enables vertical-specific analytics and benchmarking"
+      platform_model:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Business model type: vertical_saas (industry-specific), marketplace (multi-sided), embedded_payments (API-first)'"
+      payment_enabled:
+        type: "UInt8    default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Flag indicating if this platform has launched payment processing: 1=enabled, 0=not yet launched'"
+      payment_launch_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date payment processing went live - used to calculate time-to-monetization and payment tenure"
+      headquarters_location_id:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Primary business location for this platform - used for state-specific compliance requirements"
+      platform_launch_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date this platform/product first launched - used to calculate platform age and maturity cohorts"
+      platform_status:
+        type: "String   default 'active'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Current operational status: active, beta, sunset, deprecated - filters out non-active platforms in analytics'"
+      # --- DENORMALIZED ---
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "'Customer-facing platform name - how clients refer to your product (e.g., 'DonorPerfect')'"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp in analytics database"
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp - used by ReplacingMergeTree for version control"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: processors
+  # ---------------------------------------------------------------------------
+  processors:
+    type: DIMENSION
+    domain: reference
+    description: "Payment processor master list - defines available processors and their capabilities"
+    
+    # Primary Key
+    pk: processor_id
+    
+    # Grain Definition
+    grain:
+      type: reference
+      human_readable: "One row per processor."
+      dimension_count: 1
+      grain_columns: ['processor_id']
+    
+    # Measures
+    measures: ['client_percentage']
+    aggregation_notes: "Reference dimension - join via processor_id."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 14
+      GRAIN_DIMENSION: 10
+      GRAIN_MEASURE: 1
+      DENORMALIZED: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      processor_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for processor (primary key). For Stripe Connect use PROC-STRIPE., mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      processor_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Processor classification: gateway, front_end, back_end, iso - determines integration approach'"
+      supports_cards:
+        type: "UInt8         default 1"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Can process card payments: 1=yes, 0=no'"
+      supports_ach:
+        type: "UInt8         default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Can process ACH payments: 1=yes, 0=no'"
+      supports_wallets:
+        type: "UInt8         default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Can process digital wallets (Apple Pay, Google Pay): 1=yes, 0=no'"
+      provides_daily_data:
+        type: "UInt8         default 1"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Provides daily transaction data: 1=yes, 0=no - determines data availability'"
+      provides_mid_level_breakdown:
+        type: "UInt8         default 0"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Provides MID-level detail: 1=yes, 0=no - enables location-level analysis'"
+      is_active:
+        type: "UInt8         default 1"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Currently active processor: 1=yes, 0=no - filters active processors'"
+      integration_start_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date integration began with this processor"
+      integration_end_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date integration ended if no longer active"
+      # --- GRAIN_MEASURE ---
+      client_percentage:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Percentage of clients using this processor - tracks processor penetration"
+      # --- DENORMALIZED ---
+      processor_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Processor display name. For Stripe Connect use StripeConnect., mapping_rules: [ {if_source_system: stripe, value: StripeConnect, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime      default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime      default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: product_bundles
+  # ---------------------------------------------------------------------------
+  product_bundles:
+    type: DIMENSION
+    domain: reference
+    description: "Product bundles with promotional pricing - enables bundle performance tracking"
+    
+    # Primary Key
+    pk: bundle_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per bundle."
+      dimension_count: 1
+      grain_columns: ['bundle_id']
+    
+    # Measures
+    measures: ['regular_price', 'bundle_price', 'savings_amount']
+    aggregation_notes: "Reference dimension."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 19
+      GRAIN_DIMENSION: 10
+      GRAIN_MEASURE: 3
+      DERIVED_POST_AGG: 1
+      DENORMALIZED: 2
+      METADATA: 3
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      bundle_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this bundle - primary key"
+      bundle_description:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Detailed description"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      included_product_ids:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Comma-separated product IDs in bundle"
+      bundle_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Bundle type: starter_pack, growth_pack, enterprise_suite'"
+      available_for_tiers:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Which tiers can purchase"
+      available_for_verticals:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Which verticals can purchase"
+      launch_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date bundle became available"
+      sunset_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date bundle will be discontinued"
+      is_active:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Currently available: 1=yes, 0=no'"
+      # --- GRAIN_MEASURE ---
+      regular_price:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Sum of individual product prices"
+      bundle_price:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Discounted bundle price"
+      savings_amount:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Dollar savings from bundle"
+      # --- DERIVED_POST_AGG ---
+      savings_percentage:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Percentage savings from bundle"
+      # --- DENORMALIZED ---
+      bundle_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Bundle name"
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Platform name - denormalized"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+      version:
+        type: "UInt32"
+        key: null
+        classification: METADATA
+        desc: "Version for ReplacingMergeTree"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: product_revenue
+  # ---------------------------------------------------------------------------
+  product_revenue:
+    type: FACT_MONTHLY
+    domain: revenue
+    description: "Monthly product revenue with P&L breakdown - enables product profitability analysis"
+    
+    # Primary Key
+    pk: product_id
+    
+    # Grain Definition
+    grain:
+      type: monthly_fact
+      human_readable: "One row per month + platform + product + client."
+      dimension_count: 6
+      grain_columns: ['revenue_year', 'revenue_month', 'revenue_date', 'platform_id', 'product_id', 'client_id']
+    
+    # Measures
+    measures: ['monthly_recurring_revenue', 'usage_revenue', 'setup_fees', 'overage_fees', 'total_revenue', 'cost_of_goods_sold', 'gross_profit']
+    aggregation_notes: "Aggregate subscription and usage data by product per client per month."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 29
+      GRAIN_DIMENSION: 13
+      GRAIN_MEASURE: 9
+      DERIVED_POST_AGG: 1
+      DENORMALIZED: 3
+      METADATA: 3
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      revenue_year:
+        type: "UInt16"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Revenue year"
+      revenue_month:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Revenue month (1-12)"
+      revenue_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "First day of revenue month"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms"
+      client_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_clients"
+      product_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platform_product_catalog"
+      product_category:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Product category - denormalized"
+      subscription_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to client_product_subscriptions"
+      client_state:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client state - denormalized"
+      client_region:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client region - denormalized"
+      vertical:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client vertical - denormalized"
+      product_tier:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Product tier - denormalized"
+      transaction_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Total dollar volume processed"
+      # --- GRAIN_MEASURE ---
+      active_users_count:
+        type: "UInt32"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of active users"
+      transaction_count:
+        type: "UInt32"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of transactions"
+      monthly_recurring_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Subscription fees for the month"
+      usage_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Transaction-based revenue"
+      setup_fees:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "One-time setup fees"
+      overage_fees:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Fees for usage above tier limits"
+      total_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Sum of all revenue components"
+      cost_of_goods_sold:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Direct costs: interchange, processor fees, API costs"
+      gross_profit:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Revenue minus COGS"
+      # --- DERIVED_POST_AGG ---
+      gross_margin_pct:
+        type: "String"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Gross profit as percentage of revenue"
+      # --- DENORMALIZED ---
+      platform_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Platform name - denormalized"
+      client_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Client name - denormalized"
+      product_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Product name - denormalized"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+      version:
+        type: "UInt32"
+        key: null
+        classification: METADATA
+        desc: "Version for ReplacingMergeTree"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: saas_clients_unattached
+  # ---------------------------------------------------------------------------
+  saas_clients_unattached:
+    type: ENTITY
+    domain: sales
+    description: "SaaS clients without payment processing - track attach rate"
+    
+    # Primary Key
+    pk: prospect_id
+    
+    # Grain Definition
+    grain:
+      type: master
+      human_readable: "One row per prospect."
+      dimension_count: 1
+      grain_columns: ['prospect_id']
+    
+    # Measures
+    measures: ['estimated_monthly_volume', 'opportunity_value_annual']
+    aggregation_notes: "Reference dimension."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 24
+      GRAIN_DIMENSION: 17
+      GRAIN_MEASURE: 3
+      DERIVED_POST_AGG: 1
+      DENORMALIZED: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      prospect_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for prospect"
+      platform_id:
+        type: "String"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to platforms table"
+      location_id:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Geographic location identifier"
+      prospect_status:
+        type: "String         default 'new'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Current status: new, qualified, demo_scheduled, contract_sent, onboarding, lost, converted'"
+      prospect_type:
+        type: "String         default 'direct'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Lead source type: direct, inbound, outbound, referral, partner'"
+      current_vendor:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Current payment processor name"
+      current_pricing_model:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Current pricing structure (interchange_plus, flat_rate, tiered)'"
+      current_flat_fee:
+        type: "Nullable(Float64)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Current flat per-transaction fee in dollars"
+      competitive_pain_points:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Reasons for considering switch"
+      assigned_sales_rep_id:
+        type: "Nullable(UInt64)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Sales rep ID who owns this prospect"
+      discovery_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date prospect was first identified"
+      qualification_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Date prospect was qualified"
+      expected_close_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Projected close date"
+      converted_to_client_id:
+        type: "Nullable(String)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Client ID if converted (FK to platform_clients)"
+      actual_close_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Actual date closed (won or lost)"
+      lost_reason:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Reason if lost: price, competitor, timing, features'"
+      notes:
+        type: "String         default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Sales notes and context"
+      # --- GRAIN_MEASURE ---
+      estimated_monthly_txn_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Estimated monthly transaction count"
+      estimated_monthly_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Estimated monthly payment processing volume"
+      opportunity_value_annual:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Projected annual revenue if converted"
+      # --- DERIVED_POST_AGG ---
+      current_rate_percentage:
+        type: "Nullable(Float64)"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "Current effective processing rate as percentage"
+      # --- DENORMALIZED ---
+      prospect_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Business name of prospect"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime       default now()"
+        key: null
+        classification: METADATA
+        desc: "Last update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: saas_company
+  # ---------------------------------------------------------------------------
+  saas_company:
+    type: PRIMARY_ENTITY
+    domain: company
+    description: "Top-level SaaS company entity - represents your company using Aris Insights for payments analytics"
+    
+    # Primary Key
+    pk: company_id
+    
+    # Grain Definition
+    grain:
+      type: reference
+      human_readable: "One row per SaaS company."
+      dimension_count: 1
+      grain_columns: ['company_id']
+    
+    # Measures
+    measures: ['platform_count']
+    aggregation_notes: "Reference dimension."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 8
+      GRAIN_DIMENSION: 4
+      GRAIN_MEASURE: 1
+      DENORMALIZED: 1
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      company_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for the SaaS company - typically your company"
+      company_legal_name:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Legal entity name as registered with state/country - used for contracts and compliance"
+      industry_vertical:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Primary industry vertical served: nonprofit, healthcare, fitness, restaurant, retail, b2b_saas - used for cohort analysis and benchmarking'"
+      headquarters_location_id:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Reference to locations table for HQ address - used for multi-state tax reporting"
+      # --- GRAIN_MEASURE ---
+      platform_count:
+        type: "UInt8"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Number of distinct platforms/brands operated - tracks portfolio size for multi-brand companies"
+      # --- DENORMALIZED ---
+      company_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Business name used in marketing and customer-facing materials"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Timestamp when company record was first created in system"
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Timestamp of most recent update - used by ReplacingMergeTree for deduplication"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: sales_teams
+  # ---------------------------------------------------------------------------
+  sales_teams:
+    type: DIMENSION
+    domain: reference
+    description: "Sales and customer success team members - tracks personnel for territory management and commission tracking"
+    
+    # Primary Key
+    pk: person_id
+    
+    # Grain Definition
+    grain:
+      type: reference
+      human_readable: "One row per team member."
+      dimension_count: 1
+      grain_columns: ['person_id']
+    
+    # Measures
+    measures: []
+    aggregation_notes: "Reference dimension - join via person_id."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 13
+      GRAIN_DIMENSION: 11
+      METADATA: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      person_id:
+        type: "UInt64"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Unique identifier for this person - primary key"
+      full_name:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Full name of team member"
+      email:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Email address"
+      role:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Role: sales_rep, account_executive, customer_success_manager, sales_manager'"
+      title:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Job title"
+      territory:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Geographic or vertical territory assigned"
+      region:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Geographic region"
+      manager_id:
+        type: "Nullable(UInt64)"
+        key: FK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to sales_teams - reports to which manager"
+      start_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Employment start date"
+      termination_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Employment end date if no longer employed"
+      status:
+        type: "String   default 'active'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "'Status: active, inactive, terminated'"
+      # --- METADATA ---
+      created_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Record creation timestamp"
+      updated_at:
+        type: "DateTime default now()"
+        key: null
+        classification: METADATA
+        desc: "Most recent update timestamp"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: vsaas_entity_directory
+  # ---------------------------------------------------------------------------
+  vsaas_entity_directory:
+    type: UTILITY
+    domain: search
+    description: "Entity search directory for name-based and AI queries"
+    
+    # Primary Key
+    pk: entity_id
+    
+    # Grain Definition
+    grain:
+      type: utility
+      human_readable: "One row per entity (platform/client/location)."
+      dimension_count: 1
+      grain_columns: ['entity_id']
+    
+    # Measures
+    measures: ['current_monthly_volume', 'current_monthly_revenue', 'current_mrr']
+    aggregation_notes: "Derived table from master dimensions."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 30
+      GRAIN_DIMENSION: 17
+      GRAIN_MEASURE: 6
+      DENORMALIZED: 6
+      CONSTANT: 1
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      entity_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      entity_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      entity_legal_name:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      entity_status:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      entity_tier:
+        type: "Nullable(String)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      parent_platform_id:
+        type: "Nullable(String)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      parent_client_id:
+        type: "Nullable(String)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      assigned_sales_rep_id:
+        type: "Nullable(UInt64)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      location_state:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      location_region:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      location_city:
+        type: "Nullable(String)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      signup_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      first_transaction_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      churn_date:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      search_keywords:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      tags:
+        type: "String   default ''"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      last_updated:
+        type: "DateTime default now()"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      # --- GRAIN_MEASURE ---
+      account_executive_id:
+        type: "Nullable(UInt64)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      client_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      location_count:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      current_monthly_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Current monthly processing volume"
+      current_monthly_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Current monthly revenue"
+      current_mrr:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Current monthly recurring revenue"
+      # --- DENORMALIZED ---
+      entity_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+      parent_platform_name:
+        type: "Nullable(String)"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+      parent_client_name:
+        type: "Nullable(String)"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+      account_executive_name:
+        type: "Nullable(String)"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+      assigned_sales_rep_name:
+        type: "Nullable(String)"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+      processor_name:
+        type: "Nullable(String)"
+        key: null
+        classification: DENORMALIZED
+        desc: "'', mapping_rules: [{if_source_system: stripe, value: StripeConnect, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+      # --- CONSTANT ---
+      processor_id:
+        type: "Nullable(String)"
+        key: null
+        classification: CONSTANT
+        desc: "'', mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: vsaas_performance_snapshot
+  # ---------------------------------------------------------------------------
+  vsaas_performance_snapshot:
+    type: UTILITY
+    domain: search
+    description: "Current performance snapshot for quick AI queries"
+    
+    # Primary Key
+    pk: entity_id
+    
+    # Grain Definition
+    grain:
+      type: daily_snapshot
+      human_readable: "One row per snapshot date + entity."
+      dimension_count: 2
+      grain_columns: ['snapshot_date', 'entity_id']
+    
+    # Measures
+    measures: ['mtd_volume', 'mtd_transaction_count', 'mtd_revenue', 'current_mrr']
+    aggregation_notes: "Derived daily snapshot for AI queries."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 17
+      GRAIN_DIMENSION: 7
+      GRAIN_MEASURE: 6
+      DERIVED_POST_AGG: 3
+      DENORMALIZED: 1
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      snapshot_date:
+        type: "Date"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      entity_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      entity_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      churn_risk_score:
+        type: "Nullable(Float64)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      nps_score:
+        type: "Nullable(Int8)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      health_status:
+        type: "String         default 'healthy'"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      last_updated:
+        type: "DateTime       default now()"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      # --- GRAIN_MEASURE ---
+      mtd_transaction_count:
+        type: "UInt32         default 0"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      volume_rank:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      revenue_rank:
+        type: "Nullable(UInt32)"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      mtd_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Month-to-date processing volume"
+      mtd_revenue:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Month-to-date revenue"
+      current_mrr:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Current monthly recurring revenue"
+      # --- DERIVED_POST_AGG ---
+      mom_volume_growth_pct:
+        type: "Nullable(Float64)"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "''"
+      mom_revenue_growth_pct:
+        type: "Nullable(Float64)"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "''"
+      mrr_change_pct:
+        type: "Nullable(Float64)"
+        key: null
+        classification: DERIVED_POST_AGG
+        desc: "''"
+      # --- DENORMALIZED ---
+      entity_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: vsaas_relationship_map
+  # ---------------------------------------------------------------------------
+  vsaas_relationship_map:
+    type: UTILITY
+    domain: search
+    description: "Entity relationship graph for traversal queries"
+    
+    # Primary Key
+    pk: source_entity_id
+    
+    # Grain Definition
+    grain:
+      type: utility
+      human_readable: "One row per entity relationship pair."
+      dimension_count: 3
+      grain_columns: ['source_entity_id', 'target_entity_id', 'relationship_type']
+    
+    # Measures
+    measures: ['combined_volume', 'relationship_strength']
+    aggregation_notes: "Derived table from entity hierarchies."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 13
+      GRAIN_DIMENSION: 9
+      GRAIN_MEASURE: 2
+      DENORMALIZED: 2
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      source_entity_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      source_entity_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      target_entity_id:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      target_entity_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      relationship_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      relationship_start:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      relationship_end:
+        type: "Nullable(Date)"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      is_active:
+        type: "UInt8    default 1"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      last_updated:
+        type: "DateTime default now()"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "''"
+      # --- GRAIN_MEASURE ---
+      relationship_strength:
+        type: "Float64  default 0.5"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "''"
+      combined_volume:
+        type: "String"
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Combined transaction volume between entities"
+      # --- DENORMALIZED ---
+      source_entity_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+      target_entity_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "''"
+
+  # ---------------------------------------------------------------------------
+  # TABLE: vsaas_search_index
+  # ---------------------------------------------------------------------------
+  vsaas_search_index:
+    type: UTILITY
+    domain: search
+    description: "Search index for fast entity lookup - optimized for AI natural language search"
+    
+    # Primary Key
+    pk: entity_id
+    
+    # Grain Definition
+    grain:
+      type: utility
+      human_readable: "One row per search term + entity."
+      dimension_count: 2
+      grain_columns: ['search_term_normalized', 'entity_id']
+    
+    # Measures
+    measures: ['relevance_score']
+    aggregation_notes: "Inverted index for entity search."
+    
+    # Column Classification Summary
+    classification_summary:
+      total_columns: 7
+      GRAIN_DIMENSION: 5
+      GRAIN_MEASURE: 1
+      DENORMALIZED: 1
+
+    # Columns with Classifications
+    columns:
+      # --- GRAIN_DIMENSION ---
+      search_term:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Searchable term"
+      search_term_normalized:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Normalized term for matching"
+      entity_id:
+        type: "String"
+        key: PK
+        classification: GRAIN_DIMENSION
+        desc: "Foreign key to vsaas_entity_directory"
+      entity_type:
+        type: "String"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Entity type"
+      last_updated:
+        type: "DateTime default now()"
+        key: null
+        classification: GRAIN_DIMENSION
+        desc: "Last update timestamp"
+      # --- GRAIN_MEASURE ---
+      relevance_score:
+        type: "UInt8    default 1."
+        key: null
+        classification: GRAIN_MEASURE
+        desc: "Relevance score (0-100)"
+      # --- DENORMALIZED ---
+      entity_name:
+        type: "String"
+        key: null
+        classification: DENORMALIZED
+        desc: "Entity name"

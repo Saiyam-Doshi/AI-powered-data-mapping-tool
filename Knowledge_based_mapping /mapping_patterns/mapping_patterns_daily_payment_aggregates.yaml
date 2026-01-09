@@ -1,0 +1,980 @@
+# =============================================================================
+# STRIPE CONNECT MAPPING PATTERNS - OPTIMIZED FORMAT
+# =============================================================================
+# Version: 2.0
+# Purpose: Efficient, AI-readable mapping patterns with grain awareness
+# Last Updated: January 2025
+#
+# This file contains VALIDATED mappings that have been reviewed and approved.
+# AI should use these as authoritative examples when generating new mappings.
+# =============================================================================
+
+metadata:
+  source_system: stripe_connect
+  target_schema: aris_vsaas
+  version: "2.0"
+  
+  # Pattern statistics for AI context
+  statistics:
+    total_patterns: 85
+    high_confidence: 45   # >= 0.80
+    medium_confidence: 25 # 0.60-0.79
+    low_confidence: 5     # 0.40-0.59
+    unmapped: 10          # < 0.40 or explicitly unavailable
+
+# =============================================================================
+# AGGREGATION STRATEGY - CRITICAL FOR CORRECT ETL
+# =============================================================================
+aggregation_strategy:
+  
+  target_grain:
+    table: daily_payment_aggregates
+    dimension_count: 35
+    grain_type: daily_fact
+    
+  # Pre-aggregation requirements
+  pre_aggregations:
+    itemized_fees:
+      reason: "Multiple rows per charge - would cause row explosion"
+      group_by: [balance_transaction_id, fee_type]
+      aggregation: "SUM(amount)"
+      output_columns:
+        - name: interchange_fees
+          filter: "fee_type LIKE '%interchange%'"
+        - name: assessment_fees
+          filter: "fee_type LIKE '%assessment%'"
+        - name: stripe_fees
+          filter: "fee_type = 'stripe_fee'"
+        - name: total_fees
+          filter: "fee_type != 'application_fee'"
+          
+  # Main aggregation
+  main_aggregation:
+    base_table: connected_account_charges
+    filter: "status = 'succeeded'"
+    group_by: "[All 35 grain dimensions]"
+    
+  # Post-aggregation calculations
+  post_calculations:
+    - avg_ticket_size: "gross_volume / NULLIF(transaction_count, 0)"
+    - interchange_rate_bps: "(interchange_cost / NULLIF(gross_volume, 0)) * 10000"
+    - gross_margin_amount: "platform_processing_fee_rev - total_cost_to_processor"
+    - gross_margin_bps: "(gross_margin_amount / NULLIF(gross_volume, 0)) * 10000"
+
+# =============================================================================
+# MAPPING PATTERNS BY CATEGORY
+# =============================================================================
+
+patterns:
+
+  # ===========================================================================
+  # TEMPORAL DIMENSION
+  # ===========================================================================
+  temporal:
+    aggregate_date:
+      target: aggregate_date
+      classification: GRAIN_DIMENSION
+      confidence: 0.95
+      source:
+        table: connected_account_charges
+        column: created
+      transformation: "toDate(FROM_UNIXTIME(created))"
+      explanation: "Date bucket from charge timestamp"
+      
+  # ===========================================================================
+  # ENTITY HIERARCHY DIMENSIONS
+  # ===========================================================================
+  entity_hierarchy:
+  
+    platform_id:
+      target: platform_id
+      classification: CONSTANT
+      confidence: 0.90
+      constant_value: "${PLATFORM_ID}"  # From configuration
+      explanation: "Your Stripe platform account ID"
+      note: "Set from deployment configuration"
+      
+    platform_name:
+      target: platform_name
+      classification: CONSTANT
+      confidence: 0.90
+      constant_value: "${PLATFORM_NAME}"  # From configuration
+      explanation: "Your platform name"
+      
+    client_id:
+      target: client_id
+      classification: GRAIN_DIMENSION
+      confidence: 0.95
+      source:
+        table: connected_accounts
+        column: id
+      transformation: null  # Direct mapping
+      join:
+        from: connected_account_charges
+        to: connected_accounts
+        on: "charges.connected_account_id = accounts.id"
+      explanation: "Connected account ID represents the merchant"
+      
+    client_name:
+      target: client_name
+      classification: DENORMALIZED
+      confidence: 0.90
+      source:
+        table: connected_accounts
+        column: "JSON_EXTRACT(business_profile, '$.name')"
+      transformation: "COALESCE(JSON_EXTRACT(business_profile, '$.name'), email)"
+      aggregation: MAX  # For GROUP BY
+      explanation: "Business name from account profile"
+      fallback: "email if name not set"
+      
+    location_merchant_id:
+      target: location_merchant_id
+      classification: GRAIN_DIMENSION
+      confidence: 0.85
+      source:
+        table: connected_account_customers
+        column: id
+      transformation: "Direct mapping"
+      joins: "connected_account_charges.customer = connected_account_customers.id"
+      explanation: "Customer ID represents the merchant in Stripe"
+      
+    location_name:
+      target: location_name
+      classification: DENORMALIZED
+      confidence: 0.85
+      source:
+        table: connected_account_customers
+        column: name
+      transformation: "COALESCE(name, email)"
+      aggregation: MAX
+      joins: "connected_account_charges.customer = connected_account_customers.id"
+      explanation: "Merchant name from customers table"
+      
+    processor_mid:
+      target: processor_mid
+      classification: GRAIN_DIMENSION
+      confidence: 0.40
+      source:
+        table: connected_accounts
+        column: id
+      transformation: null  # Use account ID as proxy
+      explanation: "Classic MID not available - use account ID"
+      note: "Stripe Connect doesn't expose traditional MIDs"
+      default: "connected_accounts.id"
+      
+    sub_mid_id:
+      target: sub_mid_id
+      classification: GRAIN_DIMENSION
+      confidence: 0.30
+      source:
+        table: connected_account_charges
+        column: "transfer_data.destination"
+      transformation: "JSON_EXTRACT(transfer_data, '$.destination')"
+      availability_note: "Only for destination charges"
+      default: "''"
+      
+    device_id:
+      target: device_id
+      classification: GRAIN_DIMENSION
+      confidence: 0.60
+      source:
+        table: connected_account_terminal_readers
+        column: id
+      transformation: null
+      availability_note: "Only for Stripe Terminal transactions"
+      default: "''"
+      
+    device_vendor:
+      target: device_vendor
+      classification: GRAIN_DIMENSION
+      confidence: 0.55
+      source:
+        table: connected_account_terminal_readers
+        column: device_type
+      transformation: "SPLIT_PART(device_type, '_', 1)"
+      explanation: "Extract vendor from device_type string"
+      default: "''"
+      
+    device_model:
+      target: device_model
+      classification: GRAIN_DIMENSION
+      confidence: 0.55
+      source:
+        table: connected_account_terminal_readers
+        column: device_type
+      transformation: "SPLIT_PART(device_type, '_', 2)"
+      explanation: "Extract model from device_type string"
+      default: "''"
+
+  # ===========================================================================
+  # PROCESSOR CONSTANTS
+  # ===========================================================================
+  processor:
+  
+    processor_id:
+      target: processor_id
+      classification: CONSTANT
+      confidence: 1.00
+      constant_value: "'PROC-STRIPE'"
+      conditional: "Only when source_system = 'stripe'"
+      
+    processor_name:
+      target: processor_name
+      classification: CONSTANT
+      confidence: 1.00
+      constant_value: "'StripeConnect'"
+      conditional: "Only when source_system = 'stripe'"
+
+  # ===========================================================================
+  # PRICING DIMENSIONS
+  # ===========================================================================
+  pricing:
+  
+    pricing_model_applied:
+      target: pricing_model_applied
+      classification: GRAIN_DIMENSION
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "Custom field - requires pricing configuration"
+      default: "'STANDARD'"
+      
+    specific_rate_bps:
+      target: specific_rate_bps
+      classification: GRAIN_DIMENSION
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "From pricing configuration, not Stripe"
+      default: "0"
+      
+    specific_flat_fee_cents:
+      target: specific_flat_fee_cents
+      classification: GRAIN_DIMENSION
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "From pricing configuration, not Stripe"
+      default: "0"
+      
+    specific_interchange_bps:
+      target: specific_interchange_bps
+      classification: GRAIN_DIMENSION
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "From pricing configuration, not Stripe"
+      default: "0"
+
+  # ===========================================================================
+  # PAYMENT METHOD DIMENSIONS
+  # ===========================================================================
+  payment_method:
+  
+    payment_method_category:
+      target: payment_method_category
+      classification: GRAIN_DIMENSION
+      confidence: 0.85
+      source:
+        table: connected_account_charges
+        column: "payment_method_details.type"
+      transformation: |
+        CASE payment_method_details.type
+          WHEN 'card' THEN 'card'
+          WHEN 'us_bank_account' THEN 'ach'
+          WHEN 'sepa_debit' THEN 'ach'
+          WHEN 'apple_pay' THEN 'wallet'
+          WHEN 'google_pay' THEN 'wallet'
+          WHEN 'klarna' THEN 'bnpl'
+          WHEN 'affirm' THEN 'bnpl'
+          WHEN 'afterpay_clearpay' THEN 'bnpl'
+          ELSE 'other'
+        END
+      allowed_values: [card, ach, wallet, bnpl, other]
+      
+    card_network:
+      target: card_network
+      classification: GRAIN_DIMENSION
+      confidence: 0.95
+      source:
+        table: connected_account_charges
+        column: "payment_method_details.card.brand"
+      transformation: "LOWER(payment_method_details.card.brand)"
+      allowed_values: [visa, mastercard, amex, discover, jcb, unionpay, diners]
+      default: "''"
+      condition: "Only when payment_method_category = 'card'"
+      
+    card_type:
+      target: card_type
+      classification: GRAIN_DIMENSION
+      confidence: 0.95
+      source:
+        table: connected_account_charges
+        column: "payment_method_details.card.funding"
+      transformation: null  # Direct mapping
+      allowed_values: [credit, debit, prepaid, unknown]
+      default: "''"
+      condition: "Only when payment_method_category = 'card'"
+      
+    card_product_type:
+      target: card_product_type
+      classification: GRAIN_DIMENSION
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "Requires BIN database enrichment - not in Stripe"
+      default: "''"
+      enrichment_needed: "BIN lookup service"
+      
+    card_product_tier:
+      target: card_product_tier
+      classification: GRAIN_DIMENSION
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "Requires BIN database enrichment - not in Stripe"
+      default: "''"
+      enrichment_needed: "BIN lookup service"
+      
+    card_regulation:
+      target: card_regulation
+      classification: GRAIN_DIMENSION
+      confidence: 0.75
+      source:
+        table: connected_account_charges
+        column: "payment_method_details.card.regulated_status"
+      transformation: |
+        COALESCE(
+          payment_method_details.card.regulated_status,
+          CASE WHEN payment_method_details.card.country = 'US' 
+               THEN 'regulated' ELSE 'unregulated' END
+        )
+      allowed_values: [regulated, unregulated]
+      default: "'unregulated'"
+      explanation: "Use Stripe field if available, else infer from country"
+      
+    ach_type:
+      target: ach_type
+      classification: GRAIN_DIMENSION
+      confidence: 0.75
+      source:
+        table: connected_account_payment_methods
+        column: "us_bank_account.account_type"
+      transformation: null
+      allowed_values: [checking, savings]
+      default: "''"
+      condition: "Only when payment_method_category = 'ach'"
+      
+    bank_account_type:
+      target: bank_account_type
+      classification: GRAIN_DIMENSION
+      confidence: 0.75
+      source:
+        table: connected_account_payment_methods
+        column: "us_bank_account.account_holder_type"
+      transformation: null
+      allowed_values: [individual, company]
+      default: "''"
+      condition: "Only when payment_method_category = 'ach'"
+      
+    wallet_provider:
+      target: wallet_provider
+      classification: GRAIN_DIMENSION
+      confidence: 0.90
+      source:
+        table: connected_account_charges
+        column: "payment_method_details.card.wallet"
+      transformation: null  # Direct mapping
+      allowed_values: [apple_pay, google_pay, samsung_pay]
+      default: "''"
+      
+    bnpl_provider:
+      target: bnpl_provider
+      classification: GRAIN_DIMENSION
+      confidence: 0.85
+      source:
+        table: connected_account_charges
+        column: "payment_method_details.type"
+      transformation: |
+        CASE payment_method_details.type
+          WHEN 'klarna' THEN 'klarna'
+          WHEN 'affirm' THEN 'affirm'
+          WHEN 'afterpay_clearpay' THEN 'afterpay'
+          ELSE ''
+        END
+      allowed_values: [klarna, affirm, afterpay]
+      default: "''"
+
+  # ===========================================================================
+  # CHANNEL DIMENSIONS
+  # ===========================================================================
+  channel:
+  
+    card_presence:
+      target: card_presence
+      classification: GRAIN_DIMENSION
+      confidence: 0.70
+      source:
+        table: connected_account_charges
+        column: "payment_method_details.card_present"
+      transformation: |
+        CASE 
+          WHEN payment_method_details.card_present IS NOT NULL 
+          THEN 'card_present'
+          ELSE 'card_not_present'
+        END
+      allowed_values: [card_present, card_not_present]
+      explanation: "Infer from presence of card_present data"
+      note: "Accurate only with Stripe Terminal"
+      
+    entry_mode:
+      target: entry_mode
+      classification: GRAIN_DIMENSION
+      confidence: 0.60
+      source:
+        table: connected_account_charges
+        column: "payment_method_details.card_present.read_method"
+      transformation: |
+        CASE payment_method_details.card_present.read_method
+          WHEN 'chip' THEN 'chip'
+          WHEN 'contactless_chip' THEN 'contactless'
+          WHEN 'contactless_magstripe_mode' THEN 'contactless'
+          WHEN 'magnetic_stripe_track2' THEN 'swipe'
+          WHEN 'keyed' THEN 'keyed'
+          ELSE ''
+        END
+      allowed_values: [chip, contactless, swipe, keyed, manual]
+      default: "''"
+      availability_note: "Only for Stripe Terminal"
+      
+    channel_type:
+      target: channel_type
+      classification: GRAIN_DIMENSION
+      confidence: 0.60
+      source:
+        table: connected_account_charges
+        column: null  # Derived
+      transformation: |
+        CASE
+          WHEN payment_method_details.card_present IS NOT NULL THEN 'retail'
+          WHEN JSON_EXTRACT(metadata, '$.channel') IS NOT NULL 
+               THEN JSON_EXTRACT(metadata, '$.channel')
+          ELSE 'online'
+        END
+      allowed_values: [online, retail, mobile, moto, unknown]
+      default: "'unknown'"
+      note: "Best mapped via custom metadata"
+      
+    channel_subtype:
+      target: channel_subtype
+      classification: GRAIN_DIMENSION
+      confidence: 0.40
+      source:
+        table: connected_account_charges
+        column: "metadata.channel_subtype"
+      transformation: "JSON_EXTRACT(metadata, '$.channel_subtype')"
+      default: "''"
+      availability_note: "Requires custom metadata tracking"
+
+  # ===========================================================================
+  # TRANSACTION ATTRIBUTE DIMENSIONS
+  # ===========================================================================
+  transaction_attributes:
+  
+    transaction_type:
+      target: transaction_type
+      classification: GRAIN_DIMENSION
+      confidence: 0.90
+      source:
+        table: connected_account_charges
+        column: null  # Inferred from object type
+      transformation: "'sale'"  # Charges are sales
+      explanation: "Charges represent sales. Refunds mapped separately."
+      note: "For refunds table, use 'refund'"
+      
+    is_recurring:
+      target: is_recurring
+      classification: GRAIN_DIMENSION
+      confidence: 0.80
+      source:
+        table: connected_account_charges
+        column: invoice
+      transformation: |
+        CASE 
+          WHEN invoice IS NOT NULL THEN 1
+          ELSE 0
+        END
+      explanation: "Recurring if linked to invoice/subscription"
+      
+    interchange_data_level:
+      target: interchange_data_level
+      classification: GRAIN_DIMENSION
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "Not available in Stripe - requires statement analysis"
+      default: "'L1'"
+      
+    decline_reason_code:
+      target: decline_reason_code
+      classification: GRAIN_DIMENSION
+      confidence: 0.85
+      source:
+        table: connected_account_charges
+        column: failure_code
+      transformation: "COALESCE(failure_code, outcome.network_decline_code, '')"
+      default: "''"
+      note: "Only populated for failed charges"
+
+  # ===========================================================================
+  # GEOGRAPHY DIMENSIONS
+  # ===========================================================================
+  geography:
+  
+    location_city:
+      target: location_city
+      classification: GRAIN_DIMENSION
+      confidence: 0.65
+      source:
+        table: connected_account_terminal_locations
+        column: "address.city"
+      transformation: |
+        COALESCE(
+          terminal_locations.address.city,
+          JSON_EXTRACT(connected_accounts.business_profile, '$.support_address.city'),
+          ''
+        )
+      aggregation: MAX
+      default: "''"
+      
+    location_state:
+      target: location_state
+      classification: GRAIN_DIMENSION
+      confidence: 0.65
+      source:
+        table: connected_account_terminal_locations
+        column: "address.state"
+      transformation: |
+        COALESCE(
+          terminal_locations.address.state,
+          JSON_EXTRACT(connected_accounts.business_profile, '$.support_address.state'),
+          ''
+        )
+      aggregation: MAX
+      default: "''"
+      
+    location_region:
+      target: location_region
+      classification: GRAIN_DIMENSION
+      confidence: 0.50
+      source:
+        table: null  # Derived
+        column: null
+      transformation: "state_to_region_lookup(location_state)"
+      explanation: "Requires state-to-region mapping table"
+      default: "''"
+
+  # ===========================================================================
+  # MEASURE COLUMNS - Transaction Volumes
+  # ===========================================================================
+  volumes:
+  
+    transaction_count:
+      target: transaction_count
+      classification: GRAIN_MEASURE
+      confidence: 0.95
+      source:
+        table: connected_account_charges
+        column: id
+      transformation: "COUNT(*)"
+      aggregation: COUNT
+      filter: "WHERE status = 'succeeded'"
+      
+    gross_volume:
+      target: gross_volume
+      classification: GRAIN_MEASURE
+      confidence: 0.95
+      source:
+        table: connected_account_charges
+        column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: SUM
+      filter: "WHERE status = 'succeeded'"
+      data_type_note: "cents → dollars"
+      
+    refund_count:
+      target: refund_count
+      classification: GRAIN_MEASURE
+      confidence: 0.95
+      source:
+        table: connected_account_refunds
+        column: id
+      transformation: "COUNT(*)"
+      aggregation: COUNT
+      join_required: "refunds → charges"
+      
+    refund_volume:
+      target: refund_volume
+      classification: GRAIN_MEASURE
+      confidence: 0.95
+      source:
+        table: connected_account_refunds
+        column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: SUM
+      data_type_note: "cents → dollars"
+
+  # ===========================================================================
+  # MEASURE COLUMNS - Authorization Metrics
+  # ===========================================================================
+  authorizations:
+  
+    authorization_count:
+      target: authorization_count
+      classification: GRAIN_MEASURE
+      confidence: 0.85
+      source:
+        table: connected_account_payment_intents
+        column: id
+      transformation: "COUNT(*)"
+      aggregation: COUNT
+      
+    authorization_attempted_count:
+      target: authorization_attempted_count
+      classification: GRAIN_MEASURE
+      confidence: 0.85
+      source:
+        table: connected_account_payment_intents
+        column: id
+      transformation: "COUNT(*)"
+      aggregation: COUNT
+      
+    authorization_approved_count:
+      target: authorization_approved_count
+      classification: GRAIN_MEASURE
+      confidence: 0.90
+      source:
+        table: connected_account_payment_intents
+        column: id
+      transformation: "COUNT(*)"
+      aggregation: COUNT
+      filter: "WHERE status = 'succeeded'"
+      
+    authorization_declined_count:
+      target: authorization_declined_count
+      classification: GRAIN_MEASURE
+      confidence: 0.85
+      source:
+        table: connected_account_payment_intents
+        column: id
+      transformation: "COUNT(*)"
+      aggregation: COUNT
+      filter: "WHERE status IN ('requires_payment_method', 'canceled')"
+      
+    authorization_approved_volume:
+      target: authorization_approved_volume
+      classification: GRAIN_MEASURE
+      confidence: 0.90
+      source:
+        table: connected_account_payment_intents
+        column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: SUM
+      filter: "WHERE status = 'succeeded'"
+
+  # ===========================================================================
+  # MEASURE COLUMNS - Chargebacks
+  # ===========================================================================
+  chargebacks:
+  
+    chargeback_count:
+      target: chargeback_count
+      classification: GRAIN_MEASURE
+      confidence: 0.95
+      source:
+        table: connected_account_disputes
+        column: id
+      transformation: "COUNT(*)"
+      aggregation: COUNT
+      availability_note: "Requires disputes table"
+      
+    chargeback_volume:
+      target: chargeback_volume
+      classification: GRAIN_MEASURE
+      confidence: 0.95
+      source:
+        table: connected_account_disputes
+        column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: SUM
+      
+    chargeback_lost_count:
+      target: chargeback_lost_count
+      classification: GRAIN_MEASURE
+      confidence: 0.95
+      source:
+        table: connected_account_disputes
+        column: id
+      transformation: "COUNT(*)"
+      aggregation: COUNT
+      filter: "WHERE status = 'lost'"
+      
+    chargeback_won_count:
+      target: chargeback_won_count
+      classification: GRAIN_MEASURE
+      confidence: 0.95
+      source:
+        table: connected_account_disputes
+        column: id
+      transformation: "COUNT(*)"
+      aggregation: COUNT
+      filter: "WHERE status = 'won'"
+      
+    chargeback_pending_count:
+      target: chargeback_pending_count
+      classification: GRAIN_MEASURE
+      confidence: 0.90
+      source:
+        table: connected_account_disputes
+        column: id
+      transformation: "COUNT(*)"
+      aggregation: COUNT
+      filter: "WHERE status IN ('needs_response', 'under_review', 'warning_needs_response')"
+      
+    chargeback_fees:
+      target: chargeback_fees
+      classification: GRAIN_MEASURE
+      confidence: 0.85
+      source:
+        table: connected_account_balance_transactions
+        column: fee
+      transformation: "SUM(fee) / 100.0"
+      aggregation: SUM
+      filter: "WHERE type = 'dispute'"
+      
+    chargeback_lost_volume:
+      target: chargeback_lost_volume
+      classification: GRAIN_MEASURE
+      confidence: 0.95
+      source:
+        table: connected_account_disputes
+        column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: SUM
+      filter: "WHERE status = 'lost'"
+
+  # ===========================================================================
+  # MEASURE COLUMNS - Costs (from itemized_fees)
+  # ===========================================================================
+  costs:
+    note: |
+      CRITICAL: itemized_fees has MULTIPLE rows per transaction.
+      Must pre-aggregate by balance_transaction_id BEFORE joining.
+      
+    interchange_cost:
+      target: interchange_cost
+      classification: GRAIN_MEASURE
+      confidence: 0.75
+      source:
+        table: connected_account_itemized_fees
+        column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: SUM
+      filter: "WHERE fee_type LIKE '%interchange%' OR suite = 'Interchange'"
+      pre_aggregation: "Must aggregate fees by balance_transaction_id first"
+      
+    network_assessment_cost:
+      target: network_assessment_cost
+      classification: GRAIN_MEASURE
+      confidence: 0.70
+      source:
+        table: connected_account_itemized_fees
+        column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: SUM
+      filter: "WHERE fee_type LIKE '%assessment%' OR product = 'Card Networks'"
+      pre_aggregation: "Must aggregate fees by balance_transaction_id first"
+      
+    processor_markup_cost:
+      target: processor_markup_cost
+      classification: GRAIN_MEASURE
+      confidence: 0.85
+      source:
+        table: connected_account_itemized_fees
+        column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: SUM
+      filter: "WHERE fee_type = 'stripe_fee'"
+      pre_aggregation: "Must aggregate fees by balance_transaction_id first"
+      
+    processor_per_txn_fee_cost:
+      target: processor_per_txn_fee_cost
+      classification: GRAIN_MEASURE
+      confidence: 0.75
+      source:
+        table: connected_account_itemized_fees
+        column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: SUM
+      filter: "WHERE fee_type LIKE '%fixed%' OR fee_type LIKE '%per_transaction%'"
+      pre_aggregation: "Must aggregate fees by balance_transaction_id first"
+      
+    total_cost_to_processor:
+      target: total_cost_to_processor
+      classification: GRAIN_MEASURE
+      confidence: 0.85
+      source:
+        table: connected_account_itemized_fees
+        column: amount
+      transformation: "SUM(amount) / 100.0"
+      aggregation: SUM
+      filter: "WHERE fee_type != 'application_fee'"
+      pre_aggregation: "Must aggregate fees by balance_transaction_id first"
+
+  # ===========================================================================
+  # MEASURE COLUMNS - Revenue
+  # ===========================================================================
+  revenue:
+  
+    platform_processing_fee_rev:
+      target: platform_processing_fee_rev
+      classification: GRAIN_MEASURE
+      confidence: 0.95
+      source:
+        table: connected_account_charges
+        column: application_fee_amount
+      transformation: "SUM(application_fee_amount) / 100.0"
+      aggregation: SUM
+      explanation: "Application fees = your platform revenue"
+      note: "Primary revenue source in Stripe Connect"
+      
+    surcharge_collected:
+      target: surcharge_collected
+      classification: GRAIN_MEASURE
+      confidence: 0.30
+      source:
+        table: connected_account_charges
+        column: "metadata.surcharge_amount"
+      transformation: "SUM(COALESCE(JSON_EXTRACT(metadata, '$.surcharge_amount'), 0)) / 100.0"
+      aggregation: SUM
+      availability_note: "Requires custom metadata tracking"
+      default: "0"
+
+  # ===========================================================================
+  # DERIVED POST-AGGREGATION COLUMNS
+  # ===========================================================================
+  derived:
+  
+    avg_ticket_size:
+      target: avg_ticket_size
+      classification: DERIVED_POST_AGG
+      confidence: 0.90
+      formula: "gross_volume / NULLIF(transaction_count, 0)"
+      depends_on: [gross_volume, transaction_count]
+      calculation_timing: "AFTER GROUP BY"
+      
+    interchange_rate_bps:
+      target: interchange_rate_bps
+      classification: DERIVED_POST_AGG
+      confidence: 0.80
+      formula: "(interchange_cost / NULLIF(gross_volume, 0)) * 10000"
+      depends_on: [interchange_cost, gross_volume]
+      calculation_timing: "AFTER GROUP BY"
+      
+    network_assessment_rate_bps:
+      target: network_assessment_rate_bps
+      classification: DERIVED_POST_AGG
+      confidence: 0.80
+      formula: "(network_assessment_cost / NULLIF(gross_volume, 0)) * 10000"
+      depends_on: [network_assessment_cost, gross_volume]
+      calculation_timing: "AFTER GROUP BY"
+      
+    processor_markup_rate_bps:
+      target: processor_markup_rate_bps
+      classification: DERIVED_POST_AGG
+      confidence: 0.80
+      formula: "(processor_markup_cost / NULLIF(gross_volume, 0)) * 10000"
+      depends_on: [processor_markup_cost, gross_volume]
+      calculation_timing: "AFTER GROUP BY"
+      
+    gross_margin_amount:
+      target: gross_margin_amount
+      classification: DERIVED_POST_AGG
+      confidence: 0.90
+      formula: "platform_processing_fee_rev - COALESCE(total_cost_to_processor, 0)"
+      depends_on: [platform_processing_fee_rev, total_cost_to_processor]
+      calculation_timing: "AFTER GROUP BY"
+      
+    gross_margin_bps:
+      target: gross_margin_bps
+      classification: DERIVED_POST_AGG
+      confidence: 0.90
+      formula: "(gross_margin_amount / NULLIF(gross_volume, 0)) * 10000"
+      depends_on: [gross_margin_amount, gross_volume]
+      calculation_timing: "AFTER GROUP BY"
+      
+    effective_rate_to_client:
+      target: effective_rate_to_client
+      classification: DERIVED_POST_AGG
+      confidence: 0.90
+      formula: "platform_processing_fee_rev / NULLIF(gross_volume, 0)"
+      depends_on: [platform_processing_fee_rev, gross_volume]
+      calculation_timing: "AFTER GROUP BY"
+
+  # ===========================================================================
+  # UNMAPPED / UNAVAILABLE COLUMNS
+  # ===========================================================================
+  unavailable:
+  
+    surcharge_enabled:
+      target: surcharge_enabled
+      classification: GRAIN_DIMENSION
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "Configuration field - not in Stripe"
+      default: "0"
+      
+    downgrade_count:
+      target: downgrade_count
+      classification: GRAIN_MEASURE
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "Interchange qualification not available in Stripe"
+      enrichment_needed: "Statement analysis or processor reports"
+      default: "NULL"
+      
+    downgrade_volume:
+      target: downgrade_volume
+      classification: GRAIN_MEASURE
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "Requires statement data"
+      default: "0"
+      
+    downgrade_cost:
+      target: downgrade_cost
+      classification: GRAIN_MEASURE
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "Requires statement data"
+      default: "NULL"
+      
+    interchange_qualification_gap:
+      target: interchange_qualification_gap
+      classification: GRAIN_DIMENSION
+      confidence: 0.00
+      status: UNMAPPED
+      explanation: "Requires comparison of expected vs actual interchange"
+      default: "''"
+
+  # ===========================================================================
+  # METADATA COLUMNS
+  # ===========================================================================
+  metadata:
+  
+    created_at:
+      target: created_at
+      classification: METADATA
+      confidence: 1.00
+      transformation: "now()"
+      explanation: "ETL audit timestamp"
+      
+    updated_at:
+      target: updated_at
+      classification: METADATA
+      confidence: 1.00
+      transformation: "now()"
+      explanation: "ETL audit timestamp"

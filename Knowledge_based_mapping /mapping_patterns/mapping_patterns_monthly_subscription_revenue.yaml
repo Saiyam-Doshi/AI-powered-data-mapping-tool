@@ -1,0 +1,182 @@
+# =============================================================================
+# MAPPING PATTERNS: monthly_subscription_revenue
+# =============================================================================
+# Source: Stripe Connect
+# Target: Aris VSaaS - monthly_subscription_revenue
+# Patterns: 14
+# Version: 2.1
+# =============================================================================
+
+target_table: monthly_subscription_revenue
+grain_type: monthly_fact
+grain: "One row per month + platform + client + subscription_plan combination"
+primary_source: connected_account_subscriptions
+
+# ===========================================================================
+# CORE IDENTIFIERS
+# ===========================================================================
+identifiers:
+
+  platform_id:
+    target: platform_id
+    classification: CONSTANT
+    transformation: "'PLATFORM-ID'"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Your Stripe platform account ID - constant per deployment"
+
+  client_id:
+    target: client_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_accounts
+    source_column: id
+    transformation: "id"
+    join: "connected_account_subscriptions.customer → connected_accounts.id"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Client ID from connected account (merchant)"
+
+  subscription_plan_id:
+    target: subscription_plan_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_prices
+    source_column: id
+    transformation: "COALESCE(connected_account_prices.id, JSON_EXTRACT(subscription.metadata, '$.plan_id'))"
+    join: "connected_account_subscriptions.items[].price → connected_account_prices.id"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Plan ID from price or internal plan ID from metadata"
+
+# ===========================================================================
+# SUBSCRIPTION DETAILS
+# ===========================================================================
+subscription_details:
+
+  subscription_tier:
+    target: subscription_tier
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_prices
+    source_column: metadata
+    transformation: "COALESCE(JSON_EXTRACT(metadata, '$.tier'), 'standard')"
+    join: "connected_account_subscriptions.items[].price → connected_account_prices.id"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Tier from price metadata or determine based on price amount"
+    default: "'standard'"
+
+  subscription_plan_name:
+    target: subscription_plan_name
+    classification: DENORMALIZED
+    source_table: connected_account_prices
+    source_column: nickname
+    transformation: "COALESCE(connected_account_prices.nickname, connected_account_products.name, 'Unknown Plan')"
+    join: "connected_account_subscriptions.items[].price → connected_account_prices.id → connected_account_products.id"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Plan name from price nickname or product name"
+    default: "''"
+
+  billing_frequency:
+    target: billing_frequency
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_prices
+    source_column: recurring
+    transformation: "JSON_EXTRACT(recurring, '$.interval')"
+    join: "connected_account_subscriptions.items[].price → connected_account_prices.id"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Billing interval from price recurring settings (month, year, week, day)"
+
+# ===========================================================================
+# SUBSCRIPTION STATUS FLAGS
+# ===========================================================================
+status_flags:
+
+  is_new_subscription:
+    target: is_new_subscription
+    classification: DERIVED_POST_AGG
+    transformation: "CASE WHEN NOT EXISTS (SELECT 1 FROM monthly_subscription_revenue prev WHERE prev.client_id = this.client_id AND prev.month < this.month) THEN 1 ELSE 0 END"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "TRUE if this is the first month the subscription appears for this client"
+    note: "Requires comparison with previous month's data"
+    default: "0"
+
+  is_upgrade:
+    target: is_upgrade
+    classification: DERIVED_POST_AGG
+    transformation: "CASE WHEN prev.net_monthly_recurring_rev IS NOT NULL AND this.net_monthly_recurring_rev > prev.net_monthly_recurring_rev THEN 1 ELSE 0 END"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "TRUE if MRR increased from previous month (same client/product)"
+    note: "Requires comparison with previous month's MRR"
+    default: "0"
+
+  is_downgrade:
+    target: is_downgrade
+    classification: DERIVED_POST_AGG
+    transformation: "CASE WHEN prev.net_monthly_recurring_rev IS NOT NULL AND this.net_monthly_recurring_rev < prev.net_monthly_recurring_rev THEN 1 ELSE 0 END"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "TRUE if MRR decreased from previous month (same client/product)"
+    note: "Requires comparison with previous month's MRR"
+    default: "0"
+
+  is_churned:
+    target: is_churned
+    classification: DERIVED_POST_AGG
+    transformation: "CASE WHEN subscription was active last month but not this month THEN 1 ELSE 0 END"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "TRUE if subscription was active last month but not this month"
+    note: "Requires tracking subscription status across months"
+    default: "0"
+
+# ===========================================================================
+# REVENUE METRICS
+# ===========================================================================
+revenue_metrics:
+
+  base_monthly_recurring_rev:
+    target: base_monthly_recurring_rev
+    classification: GRAIN_MEASURE
+    source_table: connected_account_subscriptions
+    transformation: "Calculate base subscription amount normalized to monthly, before discounts"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Base subscription amount before discounts, normalized to monthly"
+    note: "Normalize yearly/weekly prices to monthly equivalent"
+
+  discount_amount:
+    target: discount_amount
+    classification: GRAIN_MEASURE
+    source_table: connected_account_discounts
+    source_column: amount_off
+    transformation: "COALESCE(amount_off / 100.0, (base_amount * percent_off / 100), 0)"
+    join: "connected_account_subscriptions.discount → connected_account_discounts.id"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Discount amount from coupon (flat amount or percentage)"
+    default: "0"
+
+  net_monthly_recurring_rev:
+    target: net_monthly_recurring_rev
+    classification: DERIVED_POST_AGG
+    transformation: "base_monthly_recurring_rev - discount_amount"
+    depends_on: [base_monthly_recurring_rev, discount_amount]
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Net MRR after discounts applied"
+
+# ===========================================================================
+# RECORD MANAGEMENT (METADATA)
+# ===========================================================================
+record_metadata:
+
+  created_at:
+    target: created_at
+    classification: METADATA
+    transformation: "now()"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "ETL record creation timestamp"

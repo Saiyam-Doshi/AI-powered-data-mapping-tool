@@ -1,0 +1,365 @@
+# _shared/mapping-rules.yaml
+# Field Mapping Rules for AI Context
+# Version: 2.0
+# Last Updated: January 2025
+
+# =============================================================================
+# CORE PRINCIPLE
+# =============================================================================
+
+core_principle: |
+  Map as much as possible. Every field that has a reasonable semantic match 
+  should be mapped. Use confidence scores to flag uncertainty for human review 
+  rather than leaving fields unmapped. Only leave unmapped when NO reasonable 
+  source exists.
+
+# =============================================================================
+# OUTPUT FORMAT
+# =============================================================================
+
+output_format:
+  type: CSV
+  delimiter: comma
+  columns:
+    - name: target_table
+      description: "Target table name"
+      
+    - name: target_column
+      description: "Target column name"
+      
+    - name: source_table
+      description: "Source table name (NULL if constant or unmapped)"
+      
+    - name: source_column
+      description: "Source column name (NULL if constant or unmapped)"
+      
+    - name: transformation_required
+      description: "SQL transformation expression (NULL if direct mapping or unmapped)"
+      
+    - name: joins_required
+      description: "Join plan in structured format (NULL if no joins needed)"
+      
+    - name: explanation
+      description: "Business justification for mapping decision"
+      
+    - name: confidence_score
+      description: "Confidence score 0.00-1.00 (NULL only if truly unmapped)"
+
+  rules:
+    - "Every target column must appear exactly once"
+    - "Order columns in same order as target DDL"
+    - "Low confidence mappings should still be mapped with explanation"
+
+# =============================================================================
+# CONFIDENCE SCORING (FOR HUMAN REVIEW PRIORITIZATION)
+# =============================================================================
+
+confidence_scoring:
+  purpose: "Flag mappings for human review, NOT to reject mappings"
+  
+  scores:
+    - range: "0.90 - 1.00"
+      meaning: "High confidence - auto-approve"
+      action: "No human review needed"
+      examples:
+        - "Exact semantic match"
+        - "Processor constants"
+        - "ID field to ID field"
+        - "Amount with cents transformation"
+      
+    - range: "0.70 - 0.89"
+      meaning: "Medium confidence - quick review"
+      action: "Human should verify"
+      examples:
+        - "Good semantic match with transformation"
+        - "Join required but cardinality safe"
+        - "Enum mapping needed"
+        - "Date field mapping"
+      
+    - range: "0.50 - 0.69"
+      meaning: "Low confidence - needs review"
+      action: "Human must validate"
+      examples:
+        - "Partial semantic match"
+        - "Complex transformation needed"
+        - "Multiple possible sources"
+        - "Business logic assumption"
+      
+    - range: "0.01 - 0.49"
+      meaning: "Best guess - likely needs correction"
+      action: "Human should consider alternatives"
+      examples:
+        - "Weak semantic match"
+        - "Derivation required"
+        - "May need different source"
+
+  rules:
+    - "DO map even with low confidence - let human decide"
+    - "Use confidence to prioritize human review queue"
+    - "Explain uncertainty in explanation field"
+
+# =============================================================================
+# MAPPING APPROACH BY TARGET TABLE TYPE
+# =============================================================================
+
+table_type_rules:
+
+  DIMENSION:
+    description: "Reference/master data tables (one row per entity)"
+    approach: "Direct mapping from source entities"
+    grain: "Entity-level (customer, merchant, location, etc.)"
+    aggregation: "None required"
+    examples:
+      - "platform_clients ← connected_account_customers"
+      - "merchant_locations ← connected_accounts"
+      - "processors ← constants"
+
+  ENTITY:
+    description: "Business entity tables"
+    approach: "Direct mapping from source entities"
+    grain: "Entity-level"
+    aggregation: "None required"
+
+  TRANSACTION:
+    description: "Individual transaction records"
+    approach: "Direct mapping from source transactions"
+    grain: "Transaction-level (one row per charge, refund, etc.)"
+    aggregation: "None required"
+    examples:
+      - "disbursements ← connected_account_payouts"
+
+  FACT_DAILY:
+    description: "Daily aggregated metrics"
+    approach: "Aggregate from transaction-level source"
+    grain: "Date + dimension keys"
+    aggregation: "Required - SUM, COUNT, AVG"
+    rules:
+      - "Date column: toDate(FROM_UNIXTIME(created))"
+      - "Measures: Must use aggregation functions"
+      - "Dimensions: Include in GROUP BY"
+      - "Transaction IDs: Do NOT map (grain violation)"
+    examples:
+      - "daily_payment_aggregates.transaction_count ← COUNT(connected_account_charges.id)"
+      - "daily_payment_aggregates.gross_amount ← SUM(connected_account_charges.amount)/100"
+
+  FACT_MONTHLY:
+    description: "Monthly aggregated metrics"
+    approach: "Aggregate from transaction or daily level"
+    grain: "Month + dimension keys"
+    aggregation: "Required"
+    rules:
+      - "Month column: toStartOfMonth(FROM_UNIXTIME(created))"
+      - "Same aggregation rules as FACT_DAILY"
+
+  UTILITY:
+    description: "Internal system tables"
+    approach: "Usually not mapped from external sources"
+    action: "Mark as unmapped with explanation"
+
+  OPERATIONS:
+    description: "Operational/CRM tables"
+    approach: "Map where source data exists"
+
+# =============================================================================
+# SEMANTIC MATCHING PRIORITY
+# =============================================================================
+
+semantic_matching:
+  priority_order:
+    - priority: 1
+      signal: "Column description (desc)"
+      weight: "Primary"
+      
+    - priority: 2
+      signal: "Table description"
+      weight: "Primary"
+      
+    - priority: 3
+      signal: "Column name similarity"
+      weight: "Secondary - supports mapping decision"
+      
+    - priority: 4
+      signal: "Data type compatibility"
+      weight: "Validation"
+      
+    - priority: 5
+      signal: "Hint annotations"
+      weight: "Transformation guidance"
+
+  matching_rules:
+    - "Prefer matches where column desc aligns with source desc"
+    - "Name similarity alone CAN support mapping if semantics reasonable"
+    - "When multiple sources possible, pick highest confidence"
+    - "Document reasoning in explanation"
+
+# =============================================================================
+# PROCESSOR CONSTANTS (STRIPE)
+# =============================================================================
+
+processor_constants:
+  description: "Hardcoded values for Stripe source system"
+  
+  stripe:
+    processor_id: "PROC-STRIPE"
+    processor_name: "StripeConnect"
+    
+  mapping_output:
+    source_table: "NULL"
+    source_column: "NULL"
+    transformation_required: "'PROC-STRIPE' or 'StripeConnect'"
+    joins_required: "NULL"
+    confidence_score: 1.00
+    explanation: "Standardized constant for Stripe source system"
+
+# =============================================================================
+# TRANSFORMATION PATTERNS
+# =============================================================================
+
+transformations:
+
+  currency:
+    hint: "cents or smallest currency unit"
+    pattern: "column / 100.0"
+    example: "SUM(amount) / 100.0"
+    confidence_boost: 0.05
+    
+  timestamp_to_datetime:
+    hint: "unix timestamp"
+    pattern: "FROM_UNIXTIME(column)"
+    example: "FROM_UNIXTIME(created)"
+    confidence_boost: 0.05
+    
+  timestamp_to_date:
+    hint: "date bucket"
+    pattern: "toDate(FROM_UNIXTIME(column))"
+    example: "toDate(FROM_UNIXTIME(created))"
+    confidence_boost: 0.05
+    
+  timestamp_to_month:
+    hint: "monthly bucket"
+    pattern: "toStartOfMonth(FROM_UNIXTIME(column))"
+    example: "toStartOfMonth(FROM_UNIXTIME(created))"
+    
+  boolean:
+    hint: "boolean or flag"
+    pattern: "CASE WHEN column THEN 1 ELSE 0 END"
+    example: "CASE WHEN disputed THEN 1 ELSE 0 END"
+    
+  enum_mapping:
+    hint: "status or type field"
+    pattern: "CASE column WHEN 'x' THEN 'y' ... END"
+    example: "CASE status WHEN 'succeeded' THEN 'completed' END"
+    note: "Document enum values in explanation"
+    
+  null_handling:
+    hint: "nullable field"
+    pattern: "COALESCE(column, default)"
+    example: "COALESCE(customer_id, '')"
+
+# =============================================================================
+# JOIN HANDLING
+# =============================================================================
+
+joins:
+
+  format: "base=<alias>; path=[alias1.fk=alias2.pk, ...]; join_type=LEFT; notes=<reason>"
+  
+  rules:
+    - "Use LEFT JOIN by default to preserve base records"
+    - "Prefer shorter join paths"
+    - "Include account column in joins for tenant isolation"
+    - "Note cardinality in explanation"
+    
+  example: "base=ch; path=[ch.customer_id=cu.id, ch.account=cu.account]; join_type=LEFT; notes=Customer details"
+
+  cardinality_handling:
+    one_to_one: "Safe - direct join"
+    many_to_one: "Safe - join to parent"
+    one_to_many: "Caution - may need aggregation or pick first/latest"
+    many_to_many: "Requires pre-aggregation or bridge table"
+
+# =============================================================================
+# UNMAPPED HANDLING
+# =============================================================================
+
+unmapped:
+  description: "Only leave unmapped when truly no source exists"
+  
+  valid_reasons:
+    - "No source data exists (e.g., system/audit fields)"
+    - "Target is derived/calculated metric not in source"
+    - "Target requires enrichment data not in Stripe"
+    - "UTILITY table not populated from external source"
+    
+  invalid_reasons:
+    - "Low confidence" # Still map with low score
+    - "Complex transformation" # Still map and explain
+    - "Join required" # Still map if cardinality safe
+    - "Enum mapping needed" # Still map and document
+    
+  output:
+    source_table: "NULL"
+    source_column: "NULL"
+    transformation_required: "NULL"
+    joins_required: "NULL"
+    confidence_score: "NULL"
+    explanation: "No mapping: <specific reason>"
+
+# =============================================================================
+# COLUMN TYPE HANDLING
+# =============================================================================
+
+column_types:
+
+  audit_fields:
+    examples: ["created_at", "updated_at", "version"]
+    action: "Mark as unmapped - populated by ETL/warehouse"
+    explanation: "No mapping: Audit field populated by warehouse ETL process"
+    
+  denormalized_fields:
+    examples: ["client_name", "platform_name", "location_name"]
+    action: "Map via join to parent entity"
+    confidence: 0.85
+    note: "Include join in joins_required"
+    
+  foreign_keys:
+    action: "Map to source ID field"
+    confidence: 0.95
+    note: "May require crosswalk if IDs don't match directly"
+    
+  processor_fields:
+    examples: ["processor_id", "processor_name"]
+    action: "Use processor constants"
+    confidence: 1.00
+
+# =============================================================================
+# STRIPE-SPECIFIC GUIDANCE
+# =============================================================================
+
+stripe_guidance:
+
+  commonly_unavailable:
+    description: "Fields often unavailable in Stripe raw data"
+    fields:
+      - "processor_mid (MID)"
+      - "interchange details"
+      - "card product type/tier"
+      - "authorization attempts"
+    action: "Map as empty string or NULL with explanation"
+    
+  commonly_available:
+    description: "Fields typically available from Stripe"
+    sources:
+      charges: ["amount", "currency", "status", "created", "customer", "payment_method"]
+      customers: ["id", "email", "name", "created"]
+      balance_transactions: ["amount", "fee", "net", "type", "created"]
+      payouts: ["amount", "arrival_date", "status"]
+      
+  id_mappings:
+    - target: "client_id"
+      source: "connected_account_customers.id or crosswalk"
+      note: "May need crosswalk to internal IDs"
+      
+    - target: "location_merchant_id"
+      source: "May not exist in Stripe - use account or metadata"
+      note: "Often unavailable without custom mapping"

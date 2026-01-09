@@ -1,0 +1,106 @@
+target_table,target_column,source_table,source_column,transformation_required,joins_required,explanation,confidence_score
+daily_payment_aggregates,aggregate_date,connected_account_charges,created,toDate(FROM_UNIXTIME(created)),NULL,FROM PATTERN: Date bucket from charge timestamp,1.0
+daily_payment_aggregates,platform_id,NULL,NULL,${PLATFORM_ID},NULL,FROM PATTERN: Your Stripe platform account ID,1.0
+daily_payment_aggregates,platform_name,NULL,NULL,${PLATFORM_NAME},NULL,FROM PATTERN: Your platform name,1.0
+daily_payment_aggregates,client_id,connected_accounts,id,Direct mapping,charges.connected_account_id = accounts.id,FROM PATTERN: Connected account ID represents the merchant,1.0
+daily_payment_aggregates,client_name,connected_accounts,"JSON_EXTRACT(business_profile, '$.name')","COALESCE(JSON_EXTRACT(business_profile, '$.name'), email)",charges.connected_account_id = accounts.id,FROM PATTERN: Business name from account profile,1.0
+daily_payment_aggregates,location_merchant_id,connected_accounts,id,Direct mapping,charges.connected_account_id = accounts.id,AI: Use client_id as proxy for single location merchants,0.75
+daily_payment_aggregates,location_name,connected_accounts,"JSON_EXTRACT(business_profile, '$.name')","COALESCE(JSON_EXTRACT(business_profile, '$.name'), email)",charges.connected_account_id = accounts.id,AI: Use business name as location name for single location,0.7
+daily_payment_aggregates,processor_mid,connected_accounts,id,Direct mapping,charges.connected_account_id = accounts.id,AI: Use connected account ID as proxy MID,0.65
+daily_payment_aggregates,sub_mid_id,connected_account_charges,transfer_data,"JSON_EXTRACT(transfer_data, '$.destination')",NULL,AI: Extract destination account from transfer data,0.6
+daily_payment_aggregates,device_id,NULL,NULL,NULL,NULL,UNMAPPED: Requires Stripe Terminal integration not available in base schema,NULL
+daily_payment_aggregates,device_vendor,NULL,NULL,NULL,NULL,UNMAPPED: Requires Stripe Terminal integration not available in base schema,NULL
+daily_payment_aggregates,device_model,NULL,NULL,NULL,NULL,UNMAPPED: Requires Stripe Terminal integration not available in base schema,NULL
+daily_payment_aggregates,processor_id,NULL,NULL,'PROC-STRIPE',NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,processor_name,NULL,NULL,'StripeConnect',NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,pricing_model_applied,connected_accounts,metadata,"JSON_EXTRACT(metadata, '$.pricing_model')",charges.connected_account_id = accounts.id,AI: Extract from account metadata if tracked,0.5
+daily_payment_aggregates,specific_rate_bps,connected_accounts,metadata,"JSON_EXTRACT(metadata, '$.rate_bps')",charges.connected_account_id = accounts.id,AI: Extract from account metadata if tracked,0.45
+daily_payment_aggregates,specific_flat_fee_cents,connected_accounts,metadata,"JSON_EXTRACT(metadata, '$.flat_fee_cents')",charges.connected_account_id = accounts.id,AI: Extract from account metadata if tracked,0.45
+daily_payment_aggregates,specific_interchange_bps,NULL,NULL,NULL,NULL,UNMAPPED: Interchange rates not exposed in Stripe Connect API,NULL
+daily_payment_aggregates,payment_method_category,connected_account_charges,payment_method_details,"CASE JSON_EXTRACT(payment_method_details, '$.type')
+WHEN 'card' THEN 'card'
+WHEN 'us_bank_account' THEN 'ach'
+WHEN 'sepa_debit' THEN 'ach'
+WHEN 'apple_pay' THEN 'wallet'
+WHEN 'google_pay' THEN 'wallet'
+WHEN 'klarna' THEN 'bnpl'
+WHEN 'affirm' THEN 'bnpl'
+WHEN 'afterpay_clearpay' THEN 'bnpl'
+ELSE 'other'
+END",NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,card_network,connected_account_charges,payment_method_details,"LOWER(JSON_EXTRACT(payment_method_details, '$.card.brand'))",NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,card_type,connected_account_charges,payment_method_details,"JSON_EXTRACT(payment_method_details, '$.card.funding')",NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,card_product_type,NULL,NULL,NULL,NULL,UNMAPPED: Requires external BIN database lookup not available in Stripe,NULL
+daily_payment_aggregates,card_product_tier,NULL,NULL,NULL,NULL,UNMAPPED: Requires external BIN database lookup not available in Stripe,NULL
+daily_payment_aggregates,card_regulation,connected_account_charges,payment_method_details,"COALESCE(
+JSON_EXTRACT(payment_method_details, '$.card.regulated_status'),
+CASE WHEN JSON_EXTRACT(payment_method_details, '$.card.country') = 'US'
+THEN 'regulated' ELSE 'unregulated' END
+)",NULL,FROM PATTERN: Use Stripe field if available else infer from country,1.0
+daily_payment_aggregates,ach_type,connected_account_payment_methods,us_bank_account,"JSON_EXTRACT(us_bank_account, '$.account_type')",charges.payment_method = payment_methods.id,FROM PATTERN:,1.0
+daily_payment_aggregates,bank_account_type,connected_account_payment_methods,us_bank_account,"JSON_EXTRACT(us_bank_account, '$.account_holder_type')",charges.payment_method = payment_methods.id,FROM PATTERN:,1.0
+daily_payment_aggregates,wallet_provider,connected_account_charges,payment_method_details,"JSON_EXTRACT(payment_method_details, '$.card.wallet')",NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,bnpl_provider,connected_account_charges,payment_method_details,"CASE JSON_EXTRACT(payment_method_details, '$.type')
+WHEN 'klarna' THEN 'klarna'
+WHEN 'affirm' THEN 'affirm'
+WHEN 'afterpay_clearpay' THEN 'afterpay'
+ELSE ''
+END",NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,card_presence,connected_account_charges,payment_method_details,"CASE
+WHEN JSON_EXTRACT(payment_method_details, '$.card_present') IS NOT NULL
+THEN 'card_present'
+ELSE 'card_not_present'
+END",NULL,FROM PATTERN: Infer from presence of card_present data,1.0
+daily_payment_aggregates,entry_mode,connected_account_charges,payment_method_details,"JSON_EXTRACT(payment_method_details, '$.card_present.read_method')",NULL,AI: Extract read method from card present data,0.8
+daily_payment_aggregates,channel_type,connected_account_charges,payment_method_details,"CASE
+WHEN JSON_EXTRACT(payment_method_details, '$.card_present') IS NOT NULL THEN 'retail'
+WHEN JSON_EXTRACT(metadata, '$.channel') IS NOT NULL THEN JSON_EXTRACT(metadata, '$.channel')
+ELSE 'online'
+END",NULL,AI: Derive from card presence and metadata,0.75
+daily_payment_aggregates,channel_subtype,connected_account_charges,metadata,"JSON_EXTRACT(metadata, '$.channel_subtype')",NULL,AI: Extract from custom metadata if tracked,0.5
+daily_payment_aggregates,transaction_type,connected_account_charges,NULL,'sale',NULL,FROM PATTERN: Charges represent sales. Refunds mapped separately.,1.0
+daily_payment_aggregates,is_recurring,connected_account_charges,invoice,"CASE
+WHEN invoice IS NOT NULL THEN 1
+ELSE 0
+END",NULL,FROM PATTERN: Recurring if linked to invoice/subscription,1.0
+daily_payment_aggregates,interchange_data_level,NULL,NULL,NULL,NULL,UNMAPPED: Interchange qualification levels not available in Stripe Connect,NULL
+daily_payment_aggregates,decline_reason_code,connected_account_charges,failure_code,"COALESCE(failure_code, JSON_EXTRACT(outcome, '$.network_decline_code'), '')",NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,location_city,connected_accounts,business_profile,"JSON_EXTRACT(business_profile, '$.support_address.city')",charges.connected_account_id = accounts.id,AI: Extract city from business address,0.7
+daily_payment_aggregates,location_state,connected_accounts,business_profile,"JSON_EXTRACT(business_profile, '$.support_address.state')",charges.connected_account_id = accounts.id,AI: Extract state from business address,0.7
+daily_payment_aggregates,location_region,NULL,NULL,NULL,NULL,UNMAPPED: Requires state-to-region mapping table not available in source,NULL
+daily_payment_aggregates,transaction_count,connected_account_charges,id,COUNT(*),NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,gross_volume,connected_account_charges,amount,SUM(amount) / 100.0,NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,refund_count,connected_account_refunds,id,COUNT(*),refunds.charge = charges.id,FROM PATTERN:,1.0
+daily_payment_aggregates,refund_volume,connected_account_refunds,amount,SUM(amount) / 100.0,refunds.charge = charges.id,FROM PATTERN:,1.0
+daily_payment_aggregates,authorization_count,connected_account_payment_intents,id,COUNT(*),NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,authorization_attempted_count,connected_account_payment_intents,id,COUNT(*),NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,authorization_approved_count,connected_account_payment_intents,id,COUNT(*),NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,authorization_declined_count,connected_account_payment_intents,id,COUNT(*),NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,authorization_approved_volume,connected_account_payment_intents,amount,SUM(amount) / 100.0,NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,chargeback_count,connected_account_disputes,id,COUNT(*),disputes.charge = charges.id,FROM PATTERN:,1.0
+daily_payment_aggregates,chargeback_volume,connected_account_disputes,amount,SUM(amount) / 100.0,disputes.charge = charges.id,FROM PATTERN:,1.0
+daily_payment_aggregates,chargeback_lost_count,connected_account_disputes,id,COUNT(*),disputes.charge = charges.id,FROM PATTERN:,1.0
+daily_payment_aggregates,chargeback_won_count,connected_account_disputes,id,COUNT(*),disputes.charge = charges.id,FROM PATTERN:,1.0
+daily_payment_aggregates,chargeback_pending_count,connected_account_disputes,id,COUNT(*),disputes.charge = charges.id,FROM PATTERN:,1.0
+daily_payment_aggregates,chargeback_fees,connected_account_balance_transactions,fee,SUM(fee) / 100.0,charges.balance_transaction = balance_transactions.id,FROM PATTERN:,1.0
+daily_payment_aggregates,chargeback_lost_volume,connected_account_disputes,amount,SUM(amount) / 100.0,disputes.charge = charges.id,FROM PATTERN:,1.0
+daily_payment_aggregates,interchange_cost,connected_account_itemized_fees,amount,SUM(amount) / 100.0,"charges.balance_transaction = balance_transactions.id, balance_transactions.id = itemized_fees.balance_transaction_id",FROM PATTERN:,1.0
+daily_payment_aggregates,network_assessment_cost,connected_account_itemized_fees,amount,SUM(amount) / 100.0,"charges.balance_transaction = balance_transactions.id, balance_transactions.id = itemized_fees.balance_transaction_id",FROM PATTERN:,1.0
+daily_payment_aggregates,processor_markup_cost,connected_account_itemized_fees,amount,SUM(amount) / 100.0,"charges.balance_transaction = balance_transactions.id, balance_transactions.id = itemized_fees.balance_transaction_id",FROM PATTERN:,1.0
+daily_payment_aggregates,processor_per_txn_fee_cost,connected_account_itemized_fees,amount,SUM(amount) / 100.0,"charges.balance_transaction = balance_transactions.id, balance_transactions.id = itemized_fees.balance_transaction_id",FROM PATTERN:,1.0
+daily_payment_aggregates,total_cost_to_processor,connected_account_itemized_fees,amount,SUM(amount) / 100.0,"charges.balance_transaction = balance_transactions.id, balance_transactions.id = itemized_fees.balance_transaction_id",FROM PATTERN:,1.0
+daily_payment_aggregates,platform_processing_fee_rev,connected_account_charges,application_fee_amount,SUM(application_fee_amount) / 100.0,NULL,FROM PATTERN: Application fees = your platform revenue,1.0
+daily_payment_aggregates,surcharge_collected,connected_account_charges,metadata,"SUM(CAST(JSON_EXTRACT(metadata, '$.surcharge_amount') AS DECIMAL)) / 100.0",NULL,AI: Extract surcharge from metadata if tracked,0.4
+daily_payment_aggregates,avg_ticket_size,NULL,NULL,gross_volume / NULLIF(transaction_count; 0),NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,interchange_rate_bps,NULL,NULL,(interchange_cost / NULLIF(gross_volume; 0)) * 10000,NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,network_assessment_rate_bps,NULL,NULL,(network_assessment_cost / NULLIF(gross_volume; 0)) * 10000,NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,processor_markup_rate_bps,NULL,NULL,(processor_markup_cost / NULLIF(gross_volume; 0)) * 10000,NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,gross_margin_amount,NULL,NULL,platform_processing_fee_rev - COALESCE(total_cost_to_processor; 0),NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,gross_margin_bps,NULL,NULL,(gross_margin_amount / NULLIF(gross_volume; 0)) * 10000,NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,effective_rate_to_client,NULL,NULL,platform_processing_fee_rev / NULLIF(gross_volume; 0),NULL,FROM PATTERN:,1.0
+daily_payment_aggregates,surcharge_enabled,connected_accounts,metadata,"CASE WHEN JSON_EXTRACT(metadata, '$.surcharge_enabled') = 'true' THEN 1 ELSE 0 END",charges.connected_account_id = accounts.id,AI: Extract surcharge setting from account metadata,0.5
+daily_payment_aggregates,downgrade_count,NULL,NULL,NULL,NULL,UNMAPPED: Requires external statement analysis not available in Stripe Connect,NULL
+daily_payment_aggregates,downgrade_volume,NULL,NULL,NULL,NULL,UNMAPPED: Requires external statement analysis not available in Stripe Connect,NULL
+daily_payment_aggregates,downgrade_cost,NULL,NULL,NULL,NULL,UNMAPPED: Requires external statement analysis not available in Stripe Connect,NULL
+daily_payment_aggregates,created_at,NULL,NULL,now(),NULL,FROM PATTERN: ETL audit timestamp,1.0
+daily_payment_aggregates,updated_at,NULL,NULL,now(),NULL,FROM PATTERN: ETL audit timestamp,1.0

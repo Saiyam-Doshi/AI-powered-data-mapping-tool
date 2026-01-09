@@ -1,0 +1,508 @@
+# =============================================================================
+# MAPPING PATTERNS: client_product_subscriptions
+# =============================================================================
+# Source: Stripe Connect
+# Target: Aris VSaaS - client_product_subscriptions
+# Patterns: 41
+# Version: 2.1
+# =============================================================================
+
+target_table: client_product_subscriptions
+grain_type: dimension
+grain: "One row per unique subscription"
+primary_source: connected_account_subscriptions
+
+# ===========================================================================
+# ENTITY IDENTIFIERS
+# ===========================================================================
+entity_ids:
+
+  subscription_id:
+    target: subscription_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: id
+    transformation: "id"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Direct mapping - subscription ID"
+    
+  client_id:
+    target: client_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_accounts
+    source_column: id
+    transformation: "id"
+    join: "connected_account_subscriptions.customer → connected_accounts.id"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Client ID from connected account"
+    
+  platform_id:
+    target: platform_id
+    classification: CONSTANT
+    transformation: "'PLATFORM-ID'"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Your Stripe platform account ID - constant per deployment"
+    
+  product_id:
+    target: product_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_products
+    source_column: id
+    transformation: "id"
+    join: "connected_account_subscriptions.items[].price.product → connected_account_products.id"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Product ID from subscription items"
+
+# ===========================================================================
+# ENTITY NAMES (DENORMALIZED)
+# ===========================================================================
+entity_names:
+
+  client_name:
+    target: client_name
+    classification: DENORMALIZED
+    source_table: connected_accounts
+    source_column: business_name
+    transformation: "business_name"
+    join: "connected_account_subscriptions.customer → connected_accounts.id"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Client name from connected account business_name"
+    
+  platform_name:
+    target: platform_name
+    classification: CONSTANT
+    transformation: "'Your Platform Name'"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Your platform name - constant per deployment"
+    
+  product_name:
+    target: product_name
+    classification: DENORMALIZED
+    source_table: connected_account_products
+    source_column: name
+    transformation: "name"
+    join: "connected_account_subscriptions.items[].price.product → connected_account_products.id"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Product name from products table"
+
+# ===========================================================================
+# PRODUCT CLASSIFICATION
+# ===========================================================================
+product_classification:
+
+  product_category:
+    target: product_category
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_products
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.category')"
+    join: "connected_account_subscriptions.items[].price.product → connected_account_products.id"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Product category from product metadata['category']"
+    default: "''"
+    
+  product_type:
+    target: product_type
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_products
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.type')"
+    join: "connected_account_subscriptions.items[].price.product → connected_account_products.id"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Product type from product metadata['type']"
+    default: "''"
+
+# ===========================================================================
+# LOCATION INFORMATION
+# ===========================================================================
+location:
+
+  location_merchant_id:
+    target: location_merchant_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_terminal_locations
+    source_column: id
+    transformation: "id"
+    join: "Requires custom mapping via metadata or separate location assignment"
+    confidence: 0.70
+    status: MAPPED
+    explanation: "Terminal location ID - requires custom location assignment logic"
+    default: "''"
+    
+  location_name:
+    target: location_name
+    classification: DENORMALIZED
+    source_table: connected_account_terminal_locations
+    source_column: display_name
+    transformation: "display_name"
+    join: "Via location_merchant_id"
+    confidence: 0.70
+    status: MAPPED
+    explanation: "Location display name from terminal locations"
+    default: "''"
+
+# ===========================================================================
+# TIME DIMENSIONS
+# ===========================================================================
+time_dimensions:
+
+  subscription_date:
+    target: subscription_date
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: created
+    transformation: "toDate(FROM_UNIXTIME(created))"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Subscription creation date"
+    
+  activation_date:
+    target: activation_date
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: start_date
+    transformation: "toDate(FROM_UNIXTIME(start_date))"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Subscription start/activation date"
+    
+  first_usage_date:
+    target: first_usage_date
+    classification: DERIVED_POST_AGG
+    transformation: "MIN(charge_date) for subscription's first charge"
+    confidence: 0.75
+    status: MAPPED
+    explanation: "Calculated field - first charge date for this subscription"
+    note: "Requires ETL join to charges table"
+    default: "NULL"
+    
+  cancellation_date:
+    target: cancellation_date
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: canceled_at
+    transformation: "toDate(FROM_UNIXTIME(canceled_at))"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Subscription cancellation timestamp"
+    default: "NULL"
+    
+  cancellation_reason:
+    target: cancellation_reason
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.cancel_reason')"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Cancellation reason from subscription metadata"
+    default: "''"
+
+# ===========================================================================
+# STATUS INFORMATION
+# ===========================================================================
+status:
+
+  subscription_status:
+    target: subscription_status
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: status
+    transformation: "status"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Direct mapping - active/past_due/canceled/trialing/etc"
+    
+  is_trial:
+    target: is_trial
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: trial_end
+    transformation: "CASE WHEN trial_end IS NOT NULL AND trial_end > UNIX_TIMESTAMP() THEN 1 ELSE 0 END"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Trial flag - true if trial_end exists and is in future"
+    default: "0"
+    
+  trial_end_date:
+    target: trial_end_date
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: trial_end
+    transformation: "toDate(FROM_UNIXTIME(trial_end))"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Trial end date"
+    default: "NULL"
+
+# ===========================================================================
+# CONTRACT TERMS
+# ===========================================================================
+terms:
+
+  contract_term_months:
+    target: contract_term_months
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: metadata
+    transformation: "CAST(JSON_EXTRACT(metadata, '$.term_months') AS INT)"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Contract term from subscription metadata['term_months']"
+    default: "NULL"
+    
+  auto_renew:
+    target: auto_renew
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: cancel_at_period_end
+    transformation: "CASE WHEN cancel_at_period_end = 'false' THEN 1 ELSE 0 END"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Auto-renew = NOT cancel_at_period_end"
+    default: "1"
+
+# ===========================================================================
+# SALES DATA
+# ===========================================================================
+sales:
+
+  sales_channel:
+    target: sales_channel
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.channel')"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Sales channel from subscription metadata['channel']"
+    default: "''"
+    
+  sales_rep_id:
+    target: sales_rep_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.sales_rep')"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Sales rep ID from subscription metadata['sales_rep']"
+    default: "''"
+    
+  adoption_cohort:
+    target: adoption_cohort
+    classification: DERIVED_POST_AGG
+    source_table: connected_account_subscriptions
+    source_column: created
+    transformation: "DATE_FORMAT(FROM_UNIXTIME(created), '%Y-%m')"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "YYYY-MM cohort calculated from subscription date"
+
+# ===========================================================================
+# BUNDLE INFORMATION
+# ===========================================================================
+bundle:
+
+  was_bundled:
+    target: was_bundled
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: metadata
+    transformation: "CASE WHEN JSON_EXTRACT(metadata, '$.bundled') = 'true' THEN 1 ELSE 0 END"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Bundle flag from subscription metadata['bundled']"
+    default: "0"
+    
+  bundle_id:
+    target: bundle_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_subscriptions
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.bundle_id')"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Bundle ID from subscription metadata['bundle_id']"
+    default: "''"
+
+# ===========================================================================
+# CLIENT SEGMENTATION
+# ===========================================================================
+segmentation:
+
+  client_state:
+    target: client_state
+    classification: DENORMALIZED
+    source_table: connected_accounts
+    source_column: business_profile
+    transformation: "JSON_EXTRACT(business_profile, '$.support_address.state')"
+    join: "connected_account_subscriptions.customer → connected_accounts.id"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Client state from connected account business profile"
+    default: "''"
+    
+  client_region:
+    target: client_region
+    classification: DERIVED_POST_AGG
+    transformation: "Custom state-to-region mapping logic"
+    confidence: 0.70
+    status: MAPPED
+    explanation: "Derived from client_state using custom region mapping"
+    default: "''"
+    
+  vertical:
+    target: vertical
+    classification: DENORMALIZED
+    source_table: connected_accounts
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.vertical')"
+    join: "connected_account_subscriptions.customer → connected_accounts.id"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Vertical/industry from connected account metadata['vertical']"
+    default: "''"
+
+# ===========================================================================
+# FINANCIAL TERMS
+# ===========================================================================
+financial:
+
+  transaction_fee_flat:
+    target: transaction_fee_flat
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_prices
+    source_column: unit_amount
+    transformation: "unit_amount / 100.0"
+    join: "connected_account_subscriptions.items[].price → connected_account_prices.id"
+    confidence: 0.80
+    status: MAPPED
+    explanation: "Flat fee from price unit_amount (for per-transaction pricing)"
+    default: "0"
+    
+  transaction_fee_bps:
+    target: transaction_fee_bps
+    classification: GRAIN_DIMENSION
+    source_table: connected_account_prices
+    source_column: metadata
+    transformation: "CAST(JSON_EXTRACT(metadata, '$.bps') AS INT)"
+    join: "connected_account_subscriptions.items[].price → connected_account_prices.id"
+    confidence: 0.80
+    status: MAPPED
+    explanation: "Basis points fee from price metadata['bps']"
+    default: "0"
+    
+  monthly_fee:
+    target: monthly_fee
+    classification: DERIVED_POST_AGG
+    source_table: connected_account_subscriptions
+    transformation: "Calculate from subscription recurring amount normalized to monthly"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Monthly fee calculated from subscription amount/interval"
+    default: "0"
+    
+  setup_fee_charged:
+    target: setup_fee_charged
+    classification: DERIVED_POST_AGG
+    transformation: "Look for one-time invoice items at subscription start"
+    confidence: 0.70
+    status: MAPPED
+    explanation: "Requires ETL join to invoices to find setup fees"
+    default: "0"
+    
+  lifetime_revenue:
+    target: lifetime_revenue
+    classification: DERIVED_POST_AGG
+    transformation: "SUM(invoice.amount_paid) for this subscription"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Sum of all paid invoices for this subscription"
+    note: "Requires ETL aggregation from invoices"
+    default: "0"
+    
+  monthly_recurring_revenue:
+    target: monthly_recurring_revenue
+    classification: GRAIN_MEASURE
+    source_table: connected_account_subscriptions
+    transformation: "Normalize plan.amount by plan.interval to monthly"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Current MRR from subscription amount normalized to monthly"
+    default: "0"
+    
+  discount_percentage:
+    target: discount_percentage
+    classification: DERIVED_POST_AGG
+    source_table: connected_account_discounts
+    transformation: "percent_off from applied discount"
+    join: "connected_account_subscriptions.discount → connected_account_discounts.id"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Discount percentage if coupon/discount applied"
+    default: "0"
+
+# ===========================================================================
+# USAGE METRICS
+# ===========================================================================
+usage:
+
+  avg_monthly_usage_count:
+    target: avg_monthly_usage_count
+    classification: DERIVED_POST_AGG
+    transformation: "AVG(monthly_transaction_count) from historical data"
+    confidence: 0.75
+    status: MAPPED
+    explanation: "Calculated from historical transaction data - requires ETL"
+    note: "Update periodically via ETL process"
+    default: "NULL"
+    
+  avg_monthly_usage_volume:
+    target: avg_monthly_usage_volume
+    classification: DERIVED_POST_AGG
+    transformation: "AVG(monthly_transaction_volume) from historical data"
+    confidence: 0.75
+    status: MAPPED
+    explanation: "Calculated from historical transaction volume - requires ETL"
+    note: "Update periodically via ETL process"
+    default: "NULL"
+
+# ===========================================================================
+# RECORD MANAGEMENT (METADATA)
+# ===========================================================================
+record_metadata:
+
+  created_at:
+    target: created_at
+    classification: METADATA
+    transformation: "now()"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "ETL record creation timestamp"
+    
+  updated_at:
+    target: updated_at
+    classification: METADATA
+    transformation: "now()"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "ETL record update timestamp"
+    
+  version:
+    target: version
+    classification: METADATA
+    transformation: "Your custom versioning logic"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Custom versioning system - implementation specific"
+    default: "1"

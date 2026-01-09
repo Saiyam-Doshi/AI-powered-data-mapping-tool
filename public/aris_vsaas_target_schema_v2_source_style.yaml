@@ -1,0 +1,1263 @@
+metadata:
+  source: aris_vsaas_db
+  tables: 32
+  columns: 650
+  generated_at: '2025-12-16T20:32:41Z'
+  client_product_subscriptions:
+    type: TABLE
+    domain: general
+    description: Client product subscriptions - tracks which clients have which products activated for adoption analysis
+    pk: subscription_id
+    fk:
+      client_id: platform_clients.client_id
+      platform_id: platforms.platform_id
+      product_id: platform_product_catalog.product_id
+    columns:
+      subscription_id: {type: String, key: PK, hint: null, desc: Unique identifier for this subscription - primary key}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients}
+      client_name: {type: String, key: null, hint: null, desc: Client name - denormalized}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      platform_name: {type: String, key: null, hint: null, desc: Platform name - denormalized}
+      product_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_product_catalog}
+      product_name: {type: String, key: null, hint: null, desc: Product name - denormalized}
+      product_category: {type: String, key: null, hint: null, desc: Product category - denormalized}
+      product_type: {type: String, key: null, hint: null, desc: Product type - denormalized}
+      location_merchant_id: {type: String, key: null, hint: null, desc: Specific location if product is location-level}
+      location_name: {type: String, key: null, hint: null, desc: Location name - denormalized}
+      subscription_date: {type: Date, key: null, hint: null, desc: Date client subscribed to product}
+      activation_date: {type: Date, key: null, hint: null, desc: Date product went live}
+      first_usage_date: {type: Nullable(Date), key: null, hint: null, desc: First time client actually used product}
+      cancellation_date: {type: Nullable(Date), key: null, hint: null, desc: Date subscription was canceled}
+      cancellation_reason: {type: String, key: null, hint: null, desc: 'Why canceled: price, not_used, switched_provider, churned'}
+      subscription_status: {type: String, key: null, hint: null, desc: 'Current status: active, cancelled, suspended, trial'}
+      is_trial: {type: UInt8, key: null, hint: null, desc: 'Is this a trial: 1=yes, 0=no'}
+      trial_end_date: {type: Nullable(Date), key: null, hint: null, desc: When trial ends}
+      transaction_fee_bps: {type: UInt16, key: null, hint: null, desc: Transaction fee for this subscription}
+      contract_term_months: {type: UInt16, key: null, hint: null, desc: Contract length in months}
+      auto_renew: {type: UInt8, key: null, hint: null, desc: 'Auto-renewal enabled: 1=yes, 0=no'}
+      sales_channel: {type: String, key: null, hint: null, desc: 'How sold: inbound, outbound, self_serve, upsell, cross_sell'}
+      sales_rep_id: {type: String, key: null, hint: null, desc: Sales rep who sold this}
+      adoption_cohort: {type: String, key: null, hint: null, desc: 'When adopted: onboarding, early_adopter, late_adopter'}
+      was_bundled: {type: UInt8, key: null, hint: null, desc: 'Part of bundle: 1=yes, 0=no'}
+      bundle_id: {type: String, key: null, hint: null, desc: Bundle ID if applicable}
+      avg_monthly_usage_count: {type: UInt32, key: null, hint: null, desc: Average monthly usage count}
+      client_state: {type: String, key: null, hint: null, desc: Client state - denormalized}
+      client_region: {type: String, key: null, hint: null, desc: Client region - denormalized}
+      vertical: {type: String, key: null, hint: null, desc: Client vertical - denormalized}
+      monthly_fee: {type: Decimal(10, 2), key: null, hint: null, desc: Monthly fee for this subscription}
+      setup_fee_charged: {type: Decimal(10, 2), key: null, hint: null, desc: Setup fee charged}
+      transaction_fee_flat: {type: Decimal(8, 2), key: null, hint: null, desc: Flat transaction fee}
+      discount_percentage: {type: Decimal(5, 2), key: null, hint: null, desc: Discount applied}
+      avg_monthly_usage_volume: {type: Decimal(18, 2), key: null, hint: null, desc: Average monthly usage volume}
+      lifetime_revenue: {type: Decimal(18, 2), key: null, hint: null, desc: Total revenue from this subscription}
+      monthly_recurring_revenue: {type: Decimal(10, 2), key: null, hint: null, desc: Current MRR}
+      created_at: {type: DateTime, key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime, key: null, hint: null, desc: Most recent update timestamp}
+      version: {type: UInt32, key: null, hint: null, desc: Version for ReplacingMergeTree}
+  crm_opportunities:
+    type: OPERATIONS
+    domain: crm
+    description: Sales opportunities for existing clients - tracks upsells, cross-sells, and additional product opportunities
+    pk: opportunity_id
+    fk:
+      platform_id: platforms.platform_id
+      client_id: platform_clients.client_id
+      prospect_id: saas_clients_unattached.prospect_id
+      owner_id: sales_teams.person_id
+    columns:
+      opportunity_id: {type: UInt64, key: PK, hint: null, desc: Unique identifier for this opportunity - primary key}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients if existing client - empty for prospects}
+      prospect_id: {type: String, key: FK, hint: null, desc: Foreign key to saas_clients_unattached if prospect - empty for existing clients}
+      opportunity_name: {type: String, key: null, hint: null, desc: Descriptive name for this opportunity}
+      opportunity_type: {type: String, key: null, hint: null, desc: 'Type: new_client, upsell, cross_sell, renewal, expansion'}
+      stage: {type: String, key: null, hint: null, desc: 'Sales stage: prospect, qualified, demo, proposal, negotiation, closed_won, closed_lost'}
+      expected_close_date: {type: Date, key: null, hint: null, desc: Projected close date}
+      actual_close_date: {type: Nullable(Date), key: null, hint: null, desc: Actual close date if closed}
+      owner_id: {type: String, key: FK, hint: null, desc: Foreign key to sales_teams - opportunity owner}
+      competitive_vendor: {type: String   default '', key: null, hint: null, desc: Competing vendor if applicable}
+      notes: {type: String   default '', key: null, hint: null, desc: Opportunity notes}
+      estimated_value_annual: {type: Decimal(10, 2), key: null, hint: null, desc: Projected annual value - pipeline value calculation}
+      probability_pct: {type: Decimal(5, 2), key: null, hint: null, desc: 'Percentage likelihood of closing: 75.00 = 75% - weighted pipeline'}
+      created_at: {type: DateTime default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Most recent update timestamp}
+  daily_payment_aggregates:
+    type: FACT_DAILY
+    domain: payments
+    description: ''
+    pk: location_merchant_id
+    fk:
+      platform_id: platforms.platform_id
+      client_id: platform_clients.client_id
+      location_merchant_id: merchant_locations.location_merchant_id
+      sub_mid_id: merchant_sub_mids.sub_mid_id
+      device_id: payment_devices.id
+    columns:
+      aggregate_date: {type: Date, key: null, hint: null, desc: Daily bucket date for payment activity (typically derived from Stripe charge created
+          timestamp).}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms; internal platform identifier for analytics joins.}
+      platform_name: {type: String, key: null, hint: null, desc: Denormalized platform name (derive via join to platforms; not sourced from Stripe).}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients; internal client identifier (Stripe customer requires
+          crosswalk).}
+      client_name: {type: String, key: null, hint: null, desc: Denormalized client name (derive via join to platform_clients; not sourced from
+          Stripe).}
+      location_merchant_id: {type: String, key: PK, hint: null, desc: Foreign key to merchant_locations; location grain for reporting (may be
+          unmapped for Stripe if no MID/location).}
+      location_name: {type: String, key: null, hint: null, desc: Denormalized location name (derive via join to merchant_locations).}
+      processor_mid: {type: String         default '', key: null, hint: null, desc: Processor merchant ID (classic MID). Often unavailable for
+          Stripe Connect; may be blank/unmapped.}
+      sub_mid_id: {type: String         default '', key: FK, hint: null, desc: Foreign key to merchant_sub_mids; sub-merchant grain for marketplaces
+          (may be blank for Stripe).}
+      device_id: {type: String         default '', key: FK, hint: null, desc: Foreign key to payment_devices; terminal/device identifier (usually
+          not available in Stripe unless using Stripe Terminal).}
+      device_vendor: {type: String         default '', key: null, hint: null, desc: Denormalized device vendor/manufacturer (from payment_devices).}
+      device_model: {type: String         default '', key: null, hint: null, desc: Denormalized device model (from payment_devices).}
+      processor_id: {type: String         default '', key: null, hint: null, desc: Standardized processor identifier; for Stripe use constant
+          PROC-STRIPE., mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode
+              only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor
+              dimension or input.}]}
+      processor_name: {type: String         default '', key: null, hint: null, desc: Standardized processor name; for Stripe use constant StripeConnect.,
+        mapping_rules: [{if_source_system: stripe, value: StripeConnect, source_table: null, source_column: null, notes: Hardcode only when source
+              system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension
+              or input.}]}
+      pricing_model_applied: {type: String         default '', key: null, hint: null, desc: 'Pricing model applied for margin/cost calculations
+          (config/enrichment, not raw Stripe).'}
+      payment_method_category: {type: String         default '', key: null, hint: null, desc: High-level payment method category (card/ach/wallet/bnpl)
+          derived from transaction/payment method details.}
+      card_network: {type: String         default '', key: null, hint: null, desc: 'Card network/brand (e.g., visa, mastercard) derived from card
+          brand.'}
+      card_type: {type: String         default '', key: null, hint: null, desc: Card funding type (credit/debit/prepaid) derived from card funding
+          where available.}
+      card_product_type: {type: String         default '', key: null, hint: null, desc: Card product type (if available via enrichment; often
+          unavailable in Stripe raw).}
+      card_product_tier: {type: String         default '', key: null, hint: null, desc: Card product tier (if available via enrichment; often
+          unavailable in Stripe raw).}
+      card_regulation: {type: String         default '', key: null, hint: null, desc: Card regulation indicator (regulated/unregulated) if available;
+          commonly enrichment.}
+      ach_type: {type: String         default '', key: null, hint: null, desc: ACH rail/type if applicable (may be unavailable without ACH metadata).}
+      bank_account_type: {type: String         default '', key: null, hint: null, desc: Bank account type (checking/savings) if applicable (often
+          unavailable in Stripe raw).}
+      wallet_provider: {type: String         default '', key: null, hint: null, desc: Digital wallet provider (apple_pay/google_pay) if present
+          in payment method details.}
+      bnpl_provider: {type: String         default '', key: null, hint: null, desc: BNPL provider (klarna/affirm/etc) if present; otherwise unmapped.}
+      card_presence: {type: String         default '', key: null, hint: null, desc: Card present/not-present indicator (may require Stripe Terminal
+          or channel inference).}
+      entry_mode: {type: String         default '', key: null, hint: null, desc: Card entry mode (chip/contactless/manual) if available; otherwise
+          unmapped.}
+      channel_type: {type: String         default 'unknown', key: null, hint: null, desc: Channel category (online/retail/mobile/unknown); derived/enriched.}
+      channel_subtype: {type: String         default '', key: null, hint: null, desc: Channel subtype (more detailed categorization); derived/enriched.}
+      transaction_type: {type: String         default '', key: null, hint: null, desc: Transaction type (sale/refund/auth/etc) derived from Stripe
+          object semantics and status.}
+      is_recurring: {type: UInt8          default 0, key: null, hint: null, desc: Recurring indicator derived from invoice/subscription linkage;
+          not always available for one-time charges.}
+      transaction_count: {type: Nullable(UInt32), key: null, hint: null, desc: Number of base transactions aggregated to this grain (COUNT).}
+      refund_count: {type: Nullable(UInt32), key: null, hint: null, desc: Count of refunds aggregated to this grain (from refunds/disputes where
+          available).}
+      authorization_count: {type: Nullable(UInt32), key: null, hint: null, desc: Count of authorizations if modeled; often unavailable in Stripe
+          exports unless explicitly captured.}
+      authorization_attempted_count: {type: Nullable(UInt32), key: null, hint: null, desc: Authorization attempts count (if captured); typically
+          not available in Stripe unless explicitly modeled.}
+      authorization_approved_count: {type: Nullable(UInt32), key: null, hint: null, desc: Approved authorizations count (if captured); often unavailable
+          in Stripe raw.}
+      authorization_declined_count: {type: Nullable(UInt32), key: null, hint: null, desc: Declined authorizations count (if captured); often unavailable
+          in Stripe raw.}
+      decline_reason_code: {type: String         default '', key: null, hint: null, desc: Decline/failure reason code derived from Stripe failure_code/outcome
+          fields where available.}
+      chargeback_count: {type: Nullable(UInt32), key: null, hint: null, desc: Chargeback/dispute count (requires disputes source; may be unmapped).}
+      chargeback_lost_count: {type: Nullable(UInt32), key: null, hint: null, desc: Lost chargeback/dispute count (requires disputes source).}
+      chargeback_won_count: {type: Nullable(UInt32), key: null, hint: null, desc: Won chargeback/dispute count (requires disputes source).}
+      chargeback_pending_count: {type: Nullable(UInt32), key: null, hint: null, desc: Pending chargeback/dispute count (requires disputes source).}
+      surcharge_enabled: {type: UInt8          default 0, key: null, hint: null, desc: Surcharge enabled flag (config-derived).}
+      downgrade_count: {type: Nullable(UInt32), key: null, hint: null, desc: Count of downgraded transactions (statement concept; often not available
+          for Stripe).}
+      interchange_data_level: {type: String         default 'L1', key: null, hint: null, desc: Interchange data level assumed (L1/L2/L3) typically
+          from statement/enrichment.}
+      interchange_data_level_qualified: {type: String         default 'L1', key: null, hint: null, desc: Qualified interchange data level (statement/enrichment).}
+      interchange_qualification_gap: {type: String         default '', key: null, hint: null, desc: Qualification gap explanation (statement/enrichment).}
+      location_city: {type: String         default '', key: null, hint: null, desc: Denormalized city for location (from merchant_locations/location_region).}
+      location_state: {type: String         default '', key: null, hint: null, desc: Denormalized state for location (from merchant_locations/location_region).}
+      location_region: {type: String         default '', key: null, hint: null, desc: Denormalized region for location (from location_region reference).}
+      specific_rate_bps: {type: Decimal(6, 2) default 0, key: null, hint: null, desc: Specific rate in basis points for this pricing model}
+      specific_flat_fee_cents: {type: Decimal(6, 2) default 0, key: null, hint: null, desc: Specific flat fee in cents for this pricing model}
+      specific_interchange_bps: {type: Decimal(6, 2) default 0, key: null, hint: null, desc: Specific interchange rate in basis points}
+      gross_volume: {type: Decimal(18, 2), key: null, hint: null, desc: Total gross payment volume (amount_captured / 100.0)}
+      refund_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total refund volume}
+      authorization_approved_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total approved authorization volume}
+      chargeback_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total chargeback/dispute volume}
+      chargeback_fees: {type: Decimal(18, 4) default 0, key: null, hint: null, desc: Total chargeback fees incurred}
+      chargeback_lost_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Volume of lost chargebacks}
+      avg_ticket_size: {type: Nullable(Decimal(10, 2)), key: null, hint: null, desc: Average transaction amount (gross_volume / transaction_count)}
+      interchange_cost: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Total interchange cost}
+      interchange_rate_bps: {type: Nullable(Decimal(6, 2)), key: null, hint: null, desc: Effective interchange rate in basis points}
+      network_assessment_cost: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Network assessment fees}
+      network_assessment_rate_bps: {type: Nullable(Decimal(6, 2)), key: null, hint: null, desc: Network assessment rate in basis points}
+      processor_markup_cost: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Processor markup fees}
+      processor_markup_rate_bps: {type: Nullable(Decimal(6, 2)), key: null, hint: null, desc: Processor markup rate in basis points}
+      processor_per_txn_fee_cost: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Per-transaction processor fees}
+      total_cost_to_processor: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Total cost paid to processor}
+      platform_processing_fee_rev: {type: Decimal(18, 4), key: null, hint: null, desc: Platform processing fee revenue}
+      surcharge_collected: {type: Decimal(18, 4) default 0, key: null, hint: null, desc: Surcharge amount collected from customer}
+      gross_margin_amount: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Gross margin in dollars}
+      gross_margin_bps: {type: Nullable(Decimal(8, 2)), key: null, hint: null, desc: Gross margin in basis points}
+      effective_rate_to_client: {type: Decimal(5, 4), key: null, hint: null, desc: Effective rate charged to client}
+      downgrade_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Volume of downgraded transactions}
+      downgrade_cost: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Cost of interchange downgrades}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: Warehouse record creation timestamp (audit field).}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: Warehouse record update timestamp (audit field).}
+  disbursements:
+    type: TRANSACTION
+    domain: payments
+    description: Disbursement transactions (money out) - tracks when platform sends funds to clients, vendors, or other recipients
+    pk: source_client_id
+    fk:
+      platform_id: platforms.platform_id
+      source_client_id: platform_clients.client_id
+      processor_id: processors.processor_id
+    columns:
+      disbursement_date: {type: Date, key: null, hint: null, desc: Date disbursement was initiated}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      source_client_id: {type: String, key: PK, hint: null, desc: Foreign key to platform_clients - originating client if applicable}
+      source_client_name: {type: String, key: null, hint: null, desc: Source client name - denormalized}
+      destination_type: {type: String, key: null, hint: null, desc: 'Recipient type: vendor, sub_merchant, affiliate, employee - categorizes disbursement
+          purpose'}
+      disbursement_type: {type: String, key: null, hint: null, desc: 'Purpose: payout, commission, split_payment, refund, vendor_payment'}
+      processor_id: {type: String, key: FK, hint: null, desc: Foreign key to processors - which processor handled disbursement, mapping_rules: [
+          {if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.},
+          {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]}
+      processor_name: {type: String, key: null, hint: null, desc: Processor name - denormalized, mapping_rules: [{if_source_system: stripe, value: StripeConnect,
+            source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do
+              not hardcode; map from appropriate source system processor dimension or input.}]}
+      disbursement_method: {type: String, key: null, hint: null, desc: 'Method: ach, wire, check, instant_transfer - determines speed and cost'}
+      disbursement_count: {type: UInt32, key: null, hint: null, desc: Number of individual disbursements in this batch}
+      failed_count: {type: UInt32   default 0, key: null, hint: null, desc: Number of failed disbursements - indicates account issues}
+      returned_count: {type: UInt32   default 0, key: null, hint: null, desc: Number of returned disbursements - indicates invalid accounts}
+      gross_amount: {type: Decimal(18, 2), key: null, hint: null, desc: Total disbursement amount before fees}
+      processing_fee: {type: Decimal(10, 2), key: null, hint: null, desc: Fees for processing disbursements}
+      net_amount: {type: Decimal(18, 2), key: null, hint: null, desc: Net amount disbursed: gross_amount - processing_fee}
+      created_at: {type: DateTime default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Most recent update timestamp}
+  hardware_lease_payments:
+    type: FACT
+    domain: hardware
+    description: Individual lease payment transactions - tracks payment history and delinquencies for hardware leases
+    pk: lease_id
+    fk:
+      lease_id: hardware_leases.id
+      platform_id: platforms.platform_id
+      client_id: platform_clients.client_id
+      location_merchant_id: merchant_locations.location_merchant_id
+    columns:
+      lease_id: {type: String, key: PK, hint: null, desc: Foreign key to hardware_leases - which lease this payment belongs to}
+      payment_number: {type: UInt8, key: null, hint: null, desc: 'Sequential payment number: 1, 2, 3, etc. - tracks payment order'}
+      payment_year: {type: UInt16, key: null, hint: null, desc: Year payment was due - used for reporting}
+      payment_month: {type: UInt8, key: null, hint: null, desc: Month (1-12) payment was due - used for reporting}
+      payment_date: {type: Date, key: null, hint: null, desc: Date payment was actually received}
+      payment_due_date: {type: Date, key: null, hint: null, desc: Date payment was originally due - used to calculate lateness}
+      payment_received_date: {type: Nullable(Date), key: null, hint: null, desc: Date payment was received - NULL if not yet paid}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms - denormalized}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients - denormalized}
+      client_name: {type: String, key: null, hint: null, desc: Client name - denormalized for reporting}
+      location_merchant_id: {type: String, key: FK, hint: null, desc: Foreign key to merchant_locations - denormalized}
+      product_name: {type: String, key: null, hint: null, desc: Product name - denormalized for reporting}
+      device_serial_number: {type: String, key: null, hint: null, desc: Device serial number - denormalized for reporting}
+      payment_status: {type: String, key: null, hint: null, desc: 'Status: paid, pending, late, missed, waived - tracks collection'}
+      days_late: {type: UInt16         default 0, key: null, hint: null, desc: 'Number of days payment was late: payment_received_date - payment_due_date'}
+      scheduled_payment_amount: {type: Decimal(10, 2), key: null, hint: null, desc: Expected payment amount per lease contract}
+      actual_payment_amount: {type: Decimal(10, 2), key: null, hint: null, desc: Actual amount paid - may differ if partial payment}
+      late_fee: {type: Decimal(10, 2) default 0, key: null, hint: null, desc: Late fee charged if payment was late - additional revenue}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: Most recent update timestamp}
+  hardware_leases:
+    type: OPERATIONS
+    domain: hardware
+    description: Hardware device leases - tracks recurring lease revenue and contract management
+    pk: lease_id
+    fk:
+      platform_id: platforms.platform_id
+      client_id: platform_clients.client_id
+      location_merchant_id: merchant_locations.location_merchant_id
+      product_id: product.id
+    columns:
+      lease_id: {type: String, key: PK, hint: null, desc: Unique identifier for this lease contract - primary key}
+      lease_start_date: {type: Date, key: null, hint: null, desc: Date lease contract began - start of recurring revenue}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      platform_name: {type: String, key: null, hint: null, desc: Platform name - denormalized}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients - lessee}
+      client_name: {type: String, key: null, hint: null, desc: Client name - denormalized}
+      location_merchant_id: {type: String, key: FK, hint: null, desc: Foreign key to merchant_locations - where device is deployed}
+      product_id: {type: String, key: FK, hint: null, desc: Foreign key to product catalog - leased device SKU}
+      product_name: {type: String, key: null, hint: null, desc: Product name - denormalized}
+      product_category: {type: String, key: null, hint: null, desc: Product category - denormalized}
+      device_serial_number: {type: String, key: null, hint: null, desc: Serial number of leased device - links to payment_devices}
+      device_vendor: {type: String, key: null, hint: null, desc: Device manufacturer - denormalized}
+      device_model: {type: String, key: null, hint: null, desc: Device model - denormalized}
+      lease_term_months: {type: UInt16, key: null, hint: null, desc: 'Length of lease contract in months - typically 12, 24, 36, or 48 months'}
+      lease_end_date: {type: Date, key: null, hint: null, desc: Date lease contract ends - calculated from start date and term}
+      has_buyout_option: {type: UInt8          default 1, key: null, hint: null, desc: 'Client has option to purchase at end: 1=yes, 0=no'}
+      lease_status: {type: String, key: null, hint: null, desc: 'Status: active, completed, terminated_early, defaulted - tracks contract lifecycle'}
+      payments_made_count: {type: UInt16         default 0, key: null, hint: null, desc: Number of payments received to date - tracks payment
+          progress}
+      payments_remaining_count: {type: UInt16, key: null, hint: null, desc: Number of payments remaining until lease end}
+      early_termination_date: {type: Nullable(Date), key: null, hint: null, desc: Date lease was terminated early if applicable}
+      buyout_date: {type: Nullable(Date), key: null, hint: null, desc: Date client exercised buyout option if applicable}
+      default_date: {type: Nullable(Date), key: null, hint: null, desc: Date lease went into default due to non-payment}
+      notes: {type: String         default '', key: null, hint: null, desc: Additional notes about the lease}
+      monthly_lease_payment: {type: Decimal(10, 2), key: null, hint: null, desc: Monthly payment amount - recurring revenue}
+      total_lease_revenue: {type: Decimal(10, 2), key: null, hint: null, desc: Total revenue over lease term: monthly_lease_payment × lease_term_months}
+      buyout_amount: {type: Decimal(10, 2) default 0, key: null, hint: null, desc: Purchase price at end of lease if buyout option exists}
+      total_paid_to_date: {type: Decimal(10, 2) default 0, key: null, hint: null, desc: Cumulative amount paid: payments_made_count × monthly_lease_payment}
+      remaining_lease_value: {type: Decimal(10, 2), key: null, hint: null, desc: Remaining revenue: payments_remaining_count × monthly_lease_payment}
+      early_termination_fee: {type: Decimal(10, 2) default 0, key: null, hint: null, desc: Fee charged for early termination}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: Most recent update timestamp}
+  hardware_sales:
+    type: OPERATIONS
+    domain: hardware
+    description: Hardware device sales transactions - tracks one-time device sales revenue and profitability
+    pk: sale_id
+    fk:
+      platform_id: platforms.platform_id
+      client_id: platform_clients.client_id
+      location_merchant_id: merchant_locations.location_merchant_id
+      product_id: product.id
+    columns:
+      sale_id: {type: String, key: PK, hint: null, desc: Unique identifier for this sale - primary key}
+      sale_date: {type: Date, key: null, hint: null, desc: Date sale was completed - revenue recognition date}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      platform_name: {type: String, key: null, hint: null, desc: Platform name - denormalized for reporting}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients - which client purchased device}
+      client_name: {type: String, key: null, hint: null, desc: Client name - denormalized for reporting}
+      location_merchant_id: {type: String, key: FK, hint: null, desc: Foreign key to merchant_locations - where device will be deployed}
+      location_name: {type: String         default '', key: null, hint: null, desc: Location name - denormalized for reporting}
+      product_id: {type: String, key: FK, hint: null, desc: Foreign key to product catalog - which device SKU was sold}
+      product_name: {type: String, key: null, hint: null, desc: Product name - denormalized for reporting}
+      product_category: {type: String, key: null, hint: null, desc: 'Product category: terminal, reader, pos_system - groups similar products'}
+      product_type: {type: String, key: null, hint: null, desc: Specific product type - more granular classification}
+      device_serial_number: {type: String         default '', key: null, hint: null, desc: Serial number of device sold - links to payment_devices
+          table}
+      device_vendor: {type: String         default '', key: null, hint: null, desc: Device manufacturer - denormalized for analysis}
+      device_model: {type: String         default '', key: null, hint: null, desc: Device model - denormalized for analysis}
+      quantity: {type: UInt16, key: null, hint: null, desc: 'Number of units sold - typically 1, but can be bulk orders'}
+      shipping_date: {type: Nullable(Date), key: null, hint: null, desc: Date device was shipped to client}
+      delivery_date: {type: Nullable(Date), key: null, hint: null, desc: Date device was delivered to client}
+      installation_date: {type: Nullable(Date), key: null, hint: null, desc: Date device was installed and activated}
+      sale_status: {type: String, key: null, hint: null, desc: 'Status: completed, shipped, returned, refunded - tracks fulfillment'}
+      return_date: {type: Nullable(Date), key: null, hint: null, desc: Date device was returned if applicable}
+      notes: {type: String         default '', key: null, hint: null, desc: Additional notes about the sale}
+      unit_sale_price: {type: Decimal(10, 2), key: null, hint: null, desc: Price per unit charged to client - determines revenue}
+      total_sale_price: {type: Decimal(10, 2), key: null, hint: null, desc: Total sale amount: quantity × unit_sale_price}
+      unit_cost: {type: Decimal(10, 2), key: null, hint: null, desc: Cost per unit to platform - determines profitability}
+      total_cost: {type: Decimal(10, 2), key: null, hint: null, desc: Total cost: quantity × unit_cost}
+      gross_profit: {type: Decimal(10, 2), key: null, hint: null, desc: Profit before commissions: total_sale_price - total_cost}
+      margin_percentage: {type: Decimal(5, 2), key: null, hint: null, desc: Gross margin: (gross_profit / total_sale_price) × 100}
+      agent_commission_pct: {type: Decimal(5, 2) default 0, key: null, hint: null, desc: Sales commission percentage if applicable}
+      agent_commission_amount: {type: Decimal(10, 2) default 0, key: null, hint: null, desc: Sales commission amount: gross_profit × agent_commission_pct}
+      platform_net_after_commission: {type: Decimal(10, 2), key: null, hint: null, desc: Net profit after commission: gross_profit - agent_commission_amount}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: Most recent update timestamp}
+  implementation_projects:
+    type: OPERATIONS
+    domain: crm
+    description: Implementation projects including processor migrations
+    pk: project_id
+    fk: {}
+    columns:
+      project_id: {type: UInt64, key: PK, hint: null, desc: ''}
+      platform_id: {type: String, key: null, hint: null, desc: ''}
+      client_id: {type: String, key: null, hint: null, desc: ''}
+      project_name: {type: String, key: null, hint: null, desc: ''}
+      project_type: {type: String, key: null, hint: null, desc: ''}
+      project_status: {type: String, key: null, hint: null, desc: ''}
+      is_processor_migration: {type: UInt8          default 0, key: null, hint: null, desc: ''}
+      old_processor_id: {type: Nullable(String), key: null, hint: null, desc: ''}
+      new_processor_id: {type: Nullable(String), key: null, hint: null, desc: ''}
+      migration_percentage: {type: UInt8          default 0, key: null, hint: null, desc: ''}
+      planned_start_date: {type: Date, key: null, hint: null, desc: ''}
+      actual_start_date: {type: Nullable(Date), key: null, hint: null, desc: ''}
+      expected_go_live_date: {type: Date, key: null, hint: null, desc: ''}
+      actual_go_live_date: {type: Nullable(Date), key: null, hint: null, desc: ''}
+      project_manager_id: {type: UInt64, key: null, hint: null, desc: ''}
+      notes: {type: String         default '', key: null, hint: null, desc: ''}
+      estimated_monthly_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Projected monthly processing volume in dollars}
+      old_processor_effective_rate: {type: Nullable(Decimal(5, 4)), key: null, hint: null, desc: Effective rate with old processor}
+      new_processor_effective_rate: {type: Nullable(Decimal(5, 4)), key: null, hint: null, desc: Effective rate with new processor}
+      projected_monthly_impact: {type: Nullable(Decimal(18, 2)), key: null, hint: null, desc: Projected monthly revenue impact of migration}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: ''}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: ''}
+  lending_loans:
+    type: ENTITY
+    domain: lending
+    description: Merchant capital loans and advances (MCA, term loans, BNPL) - embedded finance product leveraging payment data for underwriting
+    pk: loan_id
+    fk:
+      platform_id: platforms.platform_id
+      client_id: platform_clients.client_id
+    columns:
+      loan_id: {type: String, key: PK, hint: null, desc: Unique identifier for this loan/advance - primary key}
+      loan_type: {type: String, key: null, hint: null, desc: 'Type of financing: merchant_cash_advance, term_loan, line_of_credit, bnpl - determines
+          repayment structure'}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      platform_name: {type: String, key: null, hint: null, desc: Platform name - denormalized}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients - which client received this loan}
+      client_name: {type: String, key: null, hint: null, desc: Client name - denormalized}
+      location_merchant_id: {type: String, key: null, hint: null, desc: Specific location for loan if applicable - may be empty for client-level
+          loans}
+      vertical: {type: String, key: null, hint: null, desc: Industry vertical - denormalized for vertical-specific portfolio analysis}
+      client_state: {type: String, key: null, hint: null, desc: Client state - denormalized for geographic portfolio analysis}
+      client_region: {type: String, key: null, hint: null, desc: Client region - denormalized for regional analysis}
+      origination_date: {type: Date, key: null, hint: null, desc: Date loan application was approved}
+      funding_date: {type: Date, key: null, hint: null, desc: Date funds were disbursed to merchant - start of loan term and repayment}
+      first_payment_date: {type: Date, key: null, hint: null, desc: Date first payment was due or collected}
+      maturity_date: {type: Date, key: null, hint: null, desc: Expected full repayment date based on terms}
+      repayment_type: {type: String, key: null, hint: null, desc: 'How loan is repaid: daily_percentage, fixed_daily, weekly, monthly'}
+      term_length_days: {type: UInt16, key: null, hint: null, desc: Loan term in days - typical range 90-365 days for short-term capital}
+      estimated_term_months: {type: UInt16, key: null, hint: null, desc: Estimated term in months for reporting purposes}
+      loan_status: {type: String, key: null, hint: null, desc: 'Current status: active, paid_off, defaulted, in_collections, charged_off - primary
+          performance indicator'}
+      days_outstanding: {type: UInt16, key: null, hint: null, desc: Number of days since funding - used for repayment velocity analysis}
+      days_past_due: {type: UInt16   default 0, key: null, hint: null, desc: 'For fixed payment loans, days since missed payment - delinquency
+          metric'}
+      paid_off_date: {type: Nullable(Date), key: null, hint: null, desc: Actual date loan was paid off - NULL for active loans}
+      default_date: {type: Nullable(Date), key: null, hint: null, desc: Date loan went into default - NULL for performing loans}
+      charged_off_date: {type: Nullable(Date), key: null, hint: null, desc: Date loan was written off as loss}
+      underwriting_score: {type: UInt16, key: null, hint: null, desc: Internal underwriting score (0-1000) - higher = lower risk}
+      risk_tier: {type: String, key: null, hint: null, desc: 'Risk classification: A, B, C, D - determines pricing'}
+      client_credit_score: {type: UInt16, key: null, hint: null, desc: Business credit score at approval if used}
+      is_first_loan: {type: UInt8, key: null, hint: null, desc: 'First loan to this client: 1=yes, 0=no - affects risk assessment'}
+      is_renewal: {type: UInt8, key: null, hint: null, desc: 'Renewal of previous loan: 1=yes, 0=no - lower risk than first-time'}
+      is_defaulted: {type: UInt8, key: null, hint: null, desc: 'Loan in default: 1=yes, 0=no - quick filter'}
+      is_performing: {type: UInt8, key: null, hint: null, desc: 'Loan performing as expected: 1=yes, 0=no - health indicator'}
+      notes: {type: String   default '', key: null, hint: null, desc: Additional notes about the loan}
+      principal_amount: {type: Decimal(18, 2), key: null, hint: null, desc: Principal amount advanced to merchant - initial loan value}
+      factor_rate: {type: Decimal(5, 4), key: null, hint: null, desc: Factor rate for MCA: 1.20 = merchant repays 120% of advance - typical range 1.10-1.50}
+      total_payback_amount: {type: Decimal(18, 2), key: null, hint: null, desc: Total amount merchant must repay - includes fees and factor rate}
+      interest_rate_apr: {type: Decimal(5, 2), key: null, hint: null, desc: Annual interest rate for term loans - alternative to factor rate}
+      repayment_percentage: {type: Decimal(5, 2), key: null, hint: null, desc: Percentage of daily sales withheld for MCA repayment: 10.00 = 10%}
+      daily_ach_amount: {type: Decimal(10, 2), key: null, hint: null, desc: Fixed daily ACH amount for term loans}
+      current_balance_remaining: {type: Decimal(18, 2), key: null, hint: null, desc: Remaining balance owed - decreases as payments are made}
+      total_paid_to_date: {type: Decimal(18, 2), key: null, hint: null, desc: Cumulative amount paid so far}
+      total_principal_paid: {type: Decimal(18, 2), key: null, hint: null, desc: Principal portion paid - excludes interest/fees}
+      total_interest_paid: {type: Decimal(18, 2), key: null, hint: null, desc: Interest portion paid}
+      origination_fee: {type: Decimal(10, 2), key: null, hint: null, desc: One-time origination fee charged - upfront revenue}
+      total_interest_revenue: {type: Decimal(18, 2), key: null, hint: null, desc: Total interest revenue: total_payback_amount - principal_amount}
+      gross_revenue: {type: Decimal(18, 2), key: null, hint: null, desc: Total revenue: origination_fee + total_interest_revenue}
+      cost_of_capital: {type: Decimal(18, 2), key: null, hint: null, desc: Cost to platform of capital lent - determines profitability}
+      net_revenue: {type: Decimal(18, 2), key: null, hint: null, desc: Net profit: gross_revenue - cost_of_capital}
+      default_probability: {type: Decimal(5, 4), key: null, hint: null, desc: Predicted default probability: 0.05 = 5% chance - from model}
+      created_at: {type: DateTime default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Most recent update timestamp}
+  lending_monthly_revenue:
+    type: FACT_MONTHLY
+    domain: revenue
+    description: Monthly revenue recognition for lending portfolio - tracks interest and fee revenue by loan for P&L reporting
+    pk: loan_id
+    fk:
+      loan_id: lending_loans.loan_id
+      platform_id: platforms.platform_id
+      client_id: platform_clients.client_id
+    columns:
+      revenue_year: {type: UInt16, key: null, hint: null, desc: Year for revenue recognition}
+      revenue_month: {type: UInt8, key: null, hint: null, desc: Month (1-12) for revenue recognition}
+      revenue_date: {type: Date, key: null, hint: null, desc: First day of revenue month}
+      loan_id: {type: String, key: PK, hint: null, desc: Foreign key to lending_loans}
+      loan_type: {type: String, key: null, hint: null, desc: Loan type - denormalized}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      platform_name: {type: String, key: null, hint: null, desc: Platform name - denormalized}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients}
+      client_name: {type: String, key: null, hint: null, desc: Client name - denormalized}
+      vertical: {type: String, key: null, hint: null, desc: Industry vertical - denormalized}
+      client_state: {type: String, key: null, hint: null, desc: Client state - denormalized}
+      client_region: {type: String, key: null, hint: null, desc: Client region - denormalized}
+      loan_status: {type: String, key: null, hint: null, desc: Loan status this month - denormalized}
+      days_past_due: {type: UInt16, key: null, hint: null, desc: Days past due at month end - delinquency tracking}
+      balance_start_of_month: {type: Decimal(18, 2), key: null, hint: null, desc: Loan balance at start of month - used for interest calculation}
+      balance_end_of_month: {type: Decimal(18, 2), key: null, hint: null, desc: Loan balance at end of month - tracks paydown}
+      principal_collected: {type: Decimal(18, 2), key: null, hint: null, desc: Principal payments collected this month}
+      interest_collected: {type: Decimal(18, 2), key: null, hint: null, desc: Interest payments collected this month}
+      fees_collected: {type: Decimal(10, 2), key: null, hint: null, desc: Fees collected this month (late fees, etc.)}
+      total_collected: {type: Decimal(18, 2), key: null, hint: null, desc: Total payments collected: principal + interest + fees}
+      interest_revenue_recognized: {type: Decimal(18, 2), key: null, hint: null, desc: Interest revenue recognized for P&L (may differ from collected if accrual basis)}
+      fee_revenue: {type: Decimal(10, 2), key: null, hint: null, desc: Fee revenue recognized for P&L}
+      total_revenue_this_month: {type: Decimal(18, 2), key: null, hint: null, desc: Total revenue recognized: interest_revenue_recognized + fee_revenue}
+      created_at: {type: DateTime default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Most recent update timestamp}
+  location_region:
+    type: DIMENSION
+    domain: reference
+    description: Geographic reference data - maps cities/states to regions for geographic analysis
+    pk: location_id
+    fk: {}
+    columns:
+      location_id: {type: String, key: PK, hint: null, desc: Unique identifier for this location - primary key}
+      city: {type: String   default '', key: null, hint: null, desc: City name}
+      state: {type: String   default '', key: null, hint: null, desc: State name}
+      state_code: {type: String   default '', key: null, hint: null, desc: Two-letter state code}
+      zip: {type: String   default '', key: null, hint: null, desc: ZIP/postal code}
+      country: {type: String   default 'USA', key: null, hint: null, desc: Country}
+      region: {type: String   default '', key: null, hint: null, desc: 'Geographic region: Northeast, Southeast, Midwest, West'}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Last update timestamp}
+  mcc_codes:
+    type: DIMENSION
+    domain: reference
+    description: Merchant Category Codes reference - maps MCC codes to industries and verticals for categorization
+    pk: mcc
+    fk: {}
+    columns:
+      mcc: {type: String, key: PK, hint: null, desc: 4-digit MCC code - primary key}
+      category: {type: String   default '', key: null, hint: null, desc: 'High-level category: retail, food_service, professional_services'}
+      vertical: {type: String   default '', key: null, hint: null, desc: 'Industry vertical: restaurant, healthcare, fitness, nonprofit'}
+      sub_vertical: {type: String   default '', key: null, hint: null, desc: Sub-vertical for more granular classification}
+      description: {type: String   default '', key: null, hint: null, desc: Plain English description of MCC code}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Last update timestamp}
+  merchant_locations:
+    type: DIMENSION
+    domain: reference
+    description: Individual merchant locations and their associated merchant IDs (MIDs) - one location per MID, critical for location-level payment
+      processing analytics and geographic performance analysis
+    pk: location_merchant_id
+    fk:
+      client_id: platform_clients.client_id
+      platform_id: platforms.platform_id
+    columns:
+      location_merchant_id: {type: String, key: PK, hint: null, desc: Unique identifier for this location/MID combination - primary key used throughout
+          schema}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients - identifies which client owns this location}
+      platform_id: {type: String, key: FK, hint: null, desc: 'Foreign key to platforms - denormalized for query performance, enables platform-level
+          location analysis'}
+      location_name: {type: String, key: null, hint: null, desc: 'Descriptive location name: "Main Street Store", "Downtown Location" - used in
+          client-facing reports'}
+      location_dba_name: {type: String         default '', key: null, hint: null, desc: DBA name specific to this location if different from corporate
+          name - important for multi-brand franchises}
+      processor_mid: {type: String, key: null, hint: null, desc: Merchant ID assigned by payment processor (classic MID). May be unavailable/blank
+          for Stripe Connect depending on integration.}
+      processor_id: {type: String, key: null, hint: null, desc: Standardized processor identifier for this location. For Stripe Connect use PROC-STRIPE.,
+        mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source
+              system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension
+              or input.}]}
+      processor_name: {type: String, key: null, hint: null, desc: Standardized processor name for this location. For Stripe Connect use StripeConnect.,
+        mapping_rules: [{if_source_system: stripe, value: StripeConnect, source_table: null, source_column: null, notes: Hardcode only when source
+              system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension
+              or input.}]}
+      location_id: {type: String, key: null, hint: null, desc: Internal location identifier for address management - may link to separate address
+          table}
+      street_address: {type: String         default '', key: null, hint: null, desc: 'Street address: "123 Main St, Suite 200" - used for verification
+          and compliance checks'}
+      city: {type: String         default '', key: null, hint: null, desc: City name - enables city-level geographic analysis and market penetration
+          reports}
+      state: {type: String         default '', key: null, hint: null, desc: 'State/province code - critical for state-specific compliance, tax
+          rates, and market analysis'}
+      zip: {type: String         default '', key: null, hint: null, desc: ZIP/postal code - enables ZIP-level demographics and competitive analysis}
+      location_type: {type: String         default 'physical', key: null, hint: null, desc: 'Location type: physical (brick-and-mortar), virtual
+          (online-only), mobile (food truck, mobile service) - determines applicable payment channels'}
+      mcc_code: {type: String         default '', key: null, hint: null, desc: '4-digit Merchant Category Code - can vary by location for multi-vertical
+          businesses (e.g., restaurant + bar)'}
+      accepts_card_present: {type: UInt8          default 0, key: null, hint: null, desc: 'Can process in-person card transactions: 1=yes, 0=no
+          - requires physical terminal equipment'}
+      accepts_card_not_present: {type: UInt8          default 0, key: null, hint: null, desc: 'Can process phone/mail orders: 1=yes, 0=no - different
+          interchange rates and risk profile than card-present'}
+      accepts_ecommerce: {type: UInt8          default 0, key: null, hint: null, desc: 'Can process online transactions: 1=yes, 0=no - requires
+          payment gateway integration'}
+      status: {type: String         default 'active', key: null, hint: null, desc: 'Current status: active, inactive, suspended, closed - filters
+          operational locations in analytics'}
+      location_opened_date: {type: Nullable(Date), key: null, hint: null, desc: Date physical location opened for business - predates payment
+          processing for established businesses}
+      onboarding_date: {type: Date, key: null, hint: null, desc: Date location was onboarded to payment processing - start of relationship for
+          payments analytics}
+      first_transaction_date: {type: Nullable(Date), key: null, hint: null, desc: 'Date of first successful transaction - measures onboarding
+          effectiveness, lag indicates activation issues'}
+      last_transaction_date: {type: Nullable(Date), key: null, hint: null, desc: Most recent transaction date - used to identify dormant locations
+          and processing trends}
+      closed_date: {type: Nullable(Date), key: null, hint: null, desc: Date location ceased operations - used for churn analysis and location
+          tenure calculations}
+      estimated_monthly_txn_count: {type: UInt32         default 0, key: null, hint: null, desc: 'Projected monthly transaction count - helps
+          identify high-volume, low-ticket vs low-volume, high-ticket merchants'}
+      has_sub_mids: {type: UInt8          default 0, key: null, hint: null, desc: 'Indicator if this MID has sub-MIDs beneath it: 1=yes, 0=no
+          - common in marketplace and platform models'}
+      sub_mid_count: {type: UInt8          default 0, key: null, hint: null, desc: Number of sub-MIDs under this location - tracks complexity
+          of payment routing and reporting}
+      estimated_monthly_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Projected monthly processing volume in dollars - from merchant application}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: Most recent update timestamp - used by ReplacingMergeTree
+          for deduplication}
+  merchant_sub_mids:
+    type: DIMENSION
+    domain: reference
+    description: Sub-merchant IDs under parent locations for marketplace and platform business models - enables sub-merchant performance tracking
+      and channel analysis
+    pk: sub_mid_id
+    fk:
+      location_merchant_id: parent.id
+      client_id: platform_clients.client_id
+      platform_id: platforms.platform_id
+    columns:
+      sub_mid_id: {type: String, key: PK, hint: null, desc: Unique identifier for this sub-merchant ID - primary key for sub-MID analytics}
+      location_merchant_id: {type: String, key: FK, hint: null, desc: Foreign key to parent merchant_locations - establishes MID hierarchy}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients - denormalized for query performance}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms - denormalized to enable platform-level sub-merchant analysis}
+      processor_sub_mid: {type: String, key: null, hint: null, desc: Sub-merchant ID assigned by payment processor. May be unavailable/blank for
+          Stripe Connect depending on integration.}
+      processor_id: {type: String, key: null, hint: null, desc: Standardized processor identifier handling this sub-MID. For Stripe Connect use
+          PROC-STRIPE., mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode
+              only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor
+              dimension or input.}]}
+      channel_type: {type: String, key: null, hint: null, desc: 'Payment channel type for this sub-MID: online, retail, mobile, etc - determines
+          transaction characteristics'}
+      channel_description: {type: String   default '', key: null, hint: null, desc: Detailed description of channel - provides context for channel
+          type}
+      card_presence_type: {type: String, key: null, hint: null, desc: 'Card presence: card_present, card_not_present, ecommerce - affects interchange
+          rates and fraud risk'}
+      status: {type: String   default 'active', key: null, hint: null, desc: 'Sub-merchant status: active, suspended, offboarded, under_review
+          - filters active sub-merchants'}
+      activation_date: {type: Date, key: null, hint: null, desc: Date sub-merchant was activated - start of sub-merchant relationship}
+      first_transaction_date: {type: Nullable(Date), key: null, hint: null, desc: First transaction processed for this sub-merchant - measures
+          time-to-first-payment}
+      last_transaction_date: {type: Nullable(Date), key: null, hint: null, desc: Most recent transaction - identifies dormant sub-merchants for
+          engagement campaigns}
+      deactivation_date: {type: Nullable(Date), key: null, hint: null, desc: Date sub-merchant was deactivated - used for sub-merchant retention
+          analysis}
+      created_at: {type: DateTime default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Most recent update timestamp}
+  monthly_payment_residuals:
+    type: FACT_MONTHLY
+    domain: payments
+    description: ''
+    pk: location_merchant_id
+    fk: {}
+    columns:
+      residual_year: {type: UInt16, key: null, hint: null, desc: ''}
+      residual_month: {type: UInt8, key: null, hint: null, desc: ''}
+      residual_date: {type: Date, key: null, hint: null, desc: ''}
+      platform_id: {type: String, key: null, hint: null, desc: ''}
+      platform_name: {type: String, key: null, hint: null, desc: ''}
+      client_id: {type: String, key: null, hint: null, desc: ''}
+      client_name: {type: String, key: null, hint: null, desc: ''}
+      client_legal_name: {type: String, key: null, hint: null, desc: ''}
+      client_status: {type: String, key: null, hint: null, desc: ''}
+      client_lifecycle_stage: {type: String, key: null, hint: null, desc: ''}
+      client_tenure_months: {type: UInt16, key: null, hint: null, desc: ''}
+      location_merchant_id: {type: String, key: PK, hint: null, desc: ''}
+      location_name: {type: String, key: null, hint: null, desc: ''}
+      processor_mid: {type: String, key: null, hint: null, desc: ''}
+      location_city: {type: String, key: null, hint: null, desc: ''}
+      location_state: {type: String, key: null, hint: null, desc: ''}
+      location_region: {type: String, key: null, hint: null, desc: ''}
+      mcc_code: {type: String, key: null, hint: null, desc: ''}
+      vertical: {type: String, key: null, hint: null, desc: ''}
+      sub_vertical: {type: String, key: null, hint: null, desc: ''}
+      processor_id: {type: String, key: null, hint: null, desc: '', mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null,
+            source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map
+              from appropriate source system processor dimension or input.}]}
+      processor_name: {type: String, key: null, hint: null, desc: '', mapping_rules: [{if_source_system: stripe, value: StripeConnect, source_table: null,
+            source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map
+              from appropriate source system processor dimension or input.}]}
+      processor_type: {type: String, key: null, hint: null, desc: ''}
+      pricing_model: {type: String, key: null, hint: null, desc: ''}
+      transaction_count: {type: UInt64         default 0, key: null, hint: null, desc: ''}
+      refund_count: {type: UInt32         default 0, key: null, hint: null, desc: ''}
+      chargeback_count: {type: UInt32         default 0, key: null, hint: null, desc: ''}
+      is_new_location: {type: UInt8, key: null, hint: null, desc: ''}
+      is_declining: {type: UInt8, key: null, hint: null, desc: ''}
+      is_at_risk: {type: UInt8, key: null, hint: null, desc: ''}
+      had_chargebacks: {type: UInt8, key: null, hint: null, desc: ''}
+      had_high_refund_rate: {type: UInt8, key: null, hint: null, desc: ''}
+      statement_source: {type: String         default '', key: null, hint: null, desc: ''}
+      statement_received_date: {type: Nullable(Date), key: null, hint: null, desc: ''}
+      data_quality_score: {type: UInt8          default 100, key: null, hint: null, desc: ''}
+      gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total gross payment volume}
+      refund_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total refund volume}
+      chargeback_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total chargeback volume}
+      chargeback_fees: {type: Decimal(18, 4) default 0, key: null, hint: null, desc: Total chargeback fees}
+      avg_ticket: {type: Decimal(10, 2) default 0, key: null, hint: null, desc: Average transaction amount}
+      gross_revenue: {type: Decimal(18, 4), key: null, hint: null, desc: Gross revenue before costs}
+      interchange_fees: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Total interchange fees}
+      network_fees: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Total network assessment fees}
+      processor_fees: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Total processor fees}
+      other_fees: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Other miscellaneous fees}
+      total_costs: {type: Nullable(Decimal(18, 4)), key: null, hint: null, desc: Total cost of processing}
+      net_revenue_to_platform: {type: Decimal(18, 4), key: null, hint: null, desc: Net revenue after all costs}
+      agent_commission_pct: {type: Decimal(5, 2) default 0, key: null, hint: null, desc: Agent commission percentage}
+      agent_commission_amount: {type: Decimal(18, 4) default 0, key: null, hint: null, desc: Agent commission amount}
+      platform_net_after_commission: {type: Decimal(18, 4), key: null, hint: null, desc: Net revenue after commission}
+      revenue_per_transaction: {type: Decimal(10, 4), key: null, hint: null, desc: Average revenue per transaction}
+      margin_percentage: {type: Nullable(Decimal(5, 2)), key: null, hint: null, desc: Gross margin percentage}
+      effective_rate_bps: {type: Decimal(6, 2), key: null, hint: null, desc: Effective rate in basis points}
+      volume_mom_change_pct: {type: Decimal(6, 2), key: null, hint: null, desc: Volume month-over-month change percentage}
+      volume_mom_change_amount: {type: Decimal(18, 2), key: null, hint: null, desc: Volume month-over-month change amount}
+      revenue_mom_change_pct: {type: Decimal(6, 2), key: null, hint: null, desc: Revenue month-over-month change percentage}
+      revenue_mom_change_amount: {type: Decimal(18, 4), key: null, hint: null, desc: Revenue month-over-month change amount}
+      volume_yoy_change_pct: {type: Decimal(6, 2), key: null, hint: null, desc: Volume year-over-year change percentage}
+      volume_yoy_change_amount: {type: Decimal(18, 2), key: null, hint: null, desc: Volume year-over-year change amount}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: ''}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: ''}
+  monthly_residual_mid_details:
+    type: FACT_MONTHLY
+    domain: payments
+    description: ''
+    pk: location_merchant_id
+    fk:
+      platform_id: platforms.platform_id
+      client_id: platform_clients.client_id
+      location_merchant_id: merchant_locations.location_merchant_id
+      processor_id: processors.processor_id
+    columns:
+      residual_year: {type: UInt16, key: null, hint: null, desc: Year for this residual period}
+      residual_month: {type: UInt8, key: null, hint: null, desc: Month (1-12) for this residual period}
+      residual_date: {type: Date, key: null, hint: null, desc: First day of residual month}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients}
+      location_merchant_id: {type: String, key: PK, hint: null, desc: Foreign key to merchant_locations}
+      processor_id: {type: String, key: FK, hint: null, desc: Foreign key to processors, mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE,
+            source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do
+              not hardcode; map from appropriate source system processor dimension or input.}]}
+      processor_mid: {type: String, key: null, hint: null, desc: Processor merchant ID}
+      visa_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: Number of Visa transactions}
+      mastercard_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: Number of Mastercard transactions}
+      amex_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: Number of American Express transactions}
+      discover_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: Number of Discover transactions}
+      other_network_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: 'Number of other network transactions (JCB,
+          UnionPay, etc.)'}
+      credit_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: Number of credit card transactions}
+      debit_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: Number of debit card transactions}
+      prepaid_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: Number of prepaid card transactions}
+      card_present_count: {type: UInt32         default 0, key: null, hint: null, desc: Number of card-present (in-person) transactions}
+      card_not_present_count: {type: UInt32         default 0, key: null, hint: null, desc: Number of card-not-present (phone/mail) transactions}
+      card_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: Total card transactions across all types}
+      ach_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: Number of ACH transactions}
+      wallet_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: 'Number of digital wallet transactions (Apple Pay,
+          Google Pay)'}
+      total_transaction_count: {type: UInt32, key: null, hint: null, desc: Total transactions across all payment methods}
+      statement_source: {type: String         default '', key: null, hint: null, desc: 'Data source: processor_api, residual_report, manual_entry'}
+      data_quality_score: {type: UInt8          default 100, key: null, hint: null, desc: Data completeness score (0-100)}
+      has_complete_breakdown: {type: UInt8          default 1, key: null, hint: null, desc: 'Has full card brand/type breakdown: 1=yes, 0=no'}
+      visa_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total Visa transaction volume}
+      mastercard_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total Mastercard transaction volume}
+      amex_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total American Express transaction volume}
+      discover_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total Discover transaction volume}
+      other_network_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total other network transaction volume}
+      credit_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total credit card volume}
+      debit_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total debit card volume}
+      prepaid_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total prepaid card volume}
+      card_present_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total card-present volume}
+      card_not_present_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total card-not-present volume}
+      card_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total card volume across all types}
+      ach_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total ACH volume}
+      wallet_gross_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Total digital wallet volume}
+      total_gross_volume: {type: Decimal(18, 2), key: null, hint: null, desc: Total volume across all payment methods}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: Most recent update timestamp}
+  monthly_subscription_revenue:
+    type: FACT_MONTHLY
+    domain: revenue
+    description: Monthly SaaS subscription revenue by client and plan - tracks recurring software revenue separate from payment processing
+    pk: subscription_plan_id
+    fk:
+      platform_id: platforms.platform_id
+      client_id: platform_clients.client_id
+      subscription_plan_id: subscription.id
+    columns:
+      revenue_month: {type: Date, key: null, hint: null, desc: First day of revenue month - monthly recurring revenue recognition date}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients}
+      subscription_plan_id: {type: String, key: PK, hint: null, desc: Foreign key to subscription plans - which plan client is on}
+      subscription_plan_name: {type: String, key: null, hint: null, desc: 'Plan name: Starter, Professional, Enterprise - denormalized'}
+      subscription_tier: {type: String, key: null, hint: null, desc: Tier classification - denormalized}
+      billing_frequency: {type: String, key: null, hint: null, desc: 'Billing cycle: monthly, annual, quarterly'}
+      is_new_subscription: {type: UInt8          default 0, key: null, hint: null, desc: 'First month of subscription: 1=yes, 0=no - new MRR'}
+      is_upgrade: {type: UInt8          default 0, key: null, hint: null, desc: 'Client upgraded plan this month: 1=yes, 0=no - expansion MRR'}
+      is_downgrade: {type: UInt8          default 0, key: null, hint: null, desc: 'Client downgraded plan this month: 1=yes, 0=no - contraction
+          MRR'}
+      is_churned: {type: UInt8          default 0, key: null, hint: null, desc: 'Client churned this month: 1=yes, 0=no - churned MRR'}
+      base_monthly_recurring_rev: {type: Decimal(10, 2), key: null, hint: null, desc: Base MRR before discounts - catalog price}
+      discount_amount: {type: Decimal(10, 2) default 0, key: null, hint: null, desc: Discount applied to base MRR - promotional pricing}
+      net_monthly_recurring_rev: {type: Decimal(10, 2), key: null, hint: null, desc: Actual MRR recognized: base_monthly_recurring_rev - discount_amount}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: Most recent update timestamp}
+  payment_devices:
+    type: TABLE
+    domain: general
+    description: ''
+    pk: device_id
+    fk:
+      sub_mid_id: merchant_sub_mids.sub_mid_id
+      location_merchant_id: merchant_locations.location_merchant_id
+      client_id: platform_clients.client_id
+      platform_id: platforms.platform_id
+    columns:
+      device_id: {type: String, key: PK, hint: null, desc: Unique device/terminal identifier (internal primary key).}
+      sub_mid_id: {type: String, key: FK, hint: null, desc: Foreign key to merchant_sub_mids; sub-merchant this device is assigned to.}
+      location_merchant_id: {type: String, key: FK, hint: null, desc: Foreign key to merchant_locations; physical/virtual location where device
+          is deployed.}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients; owning client/merchant.}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms; owning platform/brand.}
+      device_serial_number: {type: String, key: null, hint: null, desc: Hardware serial number from device inventory system.}
+      device_vendor: {type: String, key: null, hint: null, desc: 'Device manufacturer/vendor (e.g., Verifone, Ingenico).'}
+      device_model: {type: String, key: null, hint: null, desc: 'Device model identifier (e.g., VX520).'}
+      device_type: {type: String, key: null, hint: null, desc: 'Device type/category (countertop, mobile, kiosk, pinpad, etc.).'}
+      supports_chip: {type: UInt8    default 1, key: null, hint: null, desc: 'EMV chip support flag: 1=yes, 0=no.'}
+      supports_contactless: {type: UInt8    default 0, key: null, hint: null, desc: 'Contactless/NFC support flag: 1=yes, 0=no.'}
+      supports_magstripe: {type: UInt8    default 1, key: null, hint: null, desc: 'Magstripe swipe support flag: 1=yes, 0=no.'}
+      supports_pin_entry: {type: UInt8    default 0, key: null, hint: null, desc: 'PIN entry support flag: 1=yes, 0=no.'}
+      device_status: {type: String   default 'active', key: null, hint: null, desc: 'Operational status (active, inactive, retired, lost, etc.).'}
+      acquisition_date: {type: Date, key: null, hint: null, desc: Date device was acquired/purchased by the company.}
+      deployment_date: {type: Date, key: null, hint: null, desc: Date device was deployed to merchant/location.}
+      first_transaction_date: {type: Nullable(Date), key: null, hint: null, desc: First processed transaction date associated with this device
+          (derived).}
+      last_transaction_date: {type: Nullable(Date), key: null, hint: null, desc: Most recent processed transaction date associated with this device
+          (derived).}
+      last_maintenance_date: {type: Nullable(Date), key: null, hint: null, desc: Most recent maintenance/service date.}
+      warranty_expiration_date: {type: Nullable(Date), key: null, hint: null, desc: Warranty expiration date for the hardware device.}
+      ownership_type: {type: String   default 'leased', key: null, hint: null, desc: 'Ownership model (leased, owned, rented).'}
+      lease_end_date: {type: Nullable(Date), key: null, hint: null, desc: Lease end date if leased.}
+      device_age_months: {type: Nullable(UInt16), key: null, hint: null, desc: Device age in months (NULL if unknown).}
+      is_upgrade_candidate: {type: UInt8    default 0, key: null, hint: null, desc: 'Upgrade candidate flag based on age/errors/offline time:
+          1=yes, 0=no.'}
+      recommended_replacement: {type: String   default '', key: null, hint: null, desc: Recommended replacement device model/SKU.}
+      last_30d_transaction_count: {type: UInt32   default 0, key: null, hint: null, desc: Transactions processed by this device in last 30 days
+          (derived).}
+      last_30d_error_count: {type: UInt32   default 0, key: null, hint: null, desc: Error count in last 30 days (derived from device telemetry).}
+      last_30d_offline_hours: {type: UInt16   default 0, key: null, hint: null, desc: Offline hours in last 30 days (derived from device telemetry).}
+      lease_monthly_payment: {type: Nullable(Decimal(8, 2)), key: null, hint: null, desc: Monthly lease payment if device is leased}
+      created_at: {type: DateTime default now(), key: null, hint: null, desc: Warehouse record creation timestamp (audit field).}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Warehouse record update timestamp (audit field).}
+  platform_clients:
+    type: DIMENSION
+    domain: reference
+    description: Platform clients (customers) - businesses using the SaaS platform and potentially processing payments, core table for customer
+      analytics and churn prediction
+    pk: client_id
+    fk:
+      platform_id: platforms.platform_id
+    columns:
+      client_id: {type: String, key: PK, hint: null, desc: 'Unique identifier for this client (primary key). Stripe customer IDs map via a crosswalk,
+          not directly.'}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms table - determines which product suite this client subscribed
+          to}
+      client_name: {type: String, key: null, hint: null, desc: 'Primary business name - how client refers to themselves, used in dashboards and
+          reports'}
+      client_legal_name: {type: String   default '', key: null, hint: null, desc: Legal business name for contracts and compliance - may differ
+          from DBA name}
+      client_dba_name: {type: String   default '', key: null, hint: null, desc: 'Doing Business As name - alternate name client operates under,
+          important for merchant account applications'}
+      client_type: {type: String   default 'business', key: null, hint: null, desc: 'Entity type: individual, business, nonprofit, government
+          - determines applicable regulations and pricing'}
+      client_tier: {type: String   default 'standard', key: null, hint: null, desc: 'Service tier: free, starter, standard, pro, enterprise -
+          drives feature access and pricing'}
+      headquarters_location_id: {type: String   default '', key: null, hint: null, desc: Primary business location - used for geographic revenue
+          analysis and state tax compliance}
+      industry_vertical: {type: String   default '', key: null, hint: null, desc: 'Specific industry: restaurant, fitness, healthcare, retail,
+          nonprofit - used for cohort comparisons and vertical benchmarks'}
+      mcc_code: {type: String   default '', key: null, hint: null, desc: 'Merchant Category Code - 4-digit payment industry classification, determines
+          interchange rates and processing rules'}
+      business_size: {type: String   default '', key: null, hint: null, desc: 'Company size: solopreneur, small, medium, enterprise - helps identify
+          expansion opportunities and appropriate product tiers'}
+      status: {type: String   default 'active', key: null, hint: null, desc: 'Current account status: active, suspended, churned, at_risk - primary
+          filter for active client analytics'}
+      lifecycle_stage: {type: String   default 'onboarding', key: null, hint: null, desc: 'Current phase: onboarding, activated, mature, at_risk,
+          churned - enables lifecycle-based analysis and intervention strategies'}
+      signup_date: {type: Date, key: null, hint: null, desc: Date client created account - used as cohort date for retention and LTV analysis}
+      subscription_start_date: {type: Nullable(Date), key: null, hint: null, desc: 'Date first paid subscription began - may differ from signup
+          for trial users, marks true revenue start'}
+      payment_enabled_date: {type: Nullable(Date), key: null, hint: null, desc: Date client activated payment processing - critical milestone
+          for payment revenue analysis}
+      first_transaction_date: {type: Nullable(Date), key: null, hint: null, desc: Date of first successful payment transaction - measures time
+          from enable to active processing}
+      churn_date: {type: Nullable(Date), key: null, hint: null, desc: 'Date client canceled/churned - used for churn analysis and win-back campaigns,
+          NULL for active clients'}
+      tax_id: {type: String   default '', key: null, hint: null, desc: 'EIN or SSN for tax reporting - required for 1099 generation, stored as
+          string to preserve leading zeros'}
+      account_executive_id: {type: Nullable(UInt64), key: null, hint: null, desc: Sales rep who closed this client - used for commission tracking
+          and territory analysis}
+      customer_success_manager_id: {type: Nullable(UInt64), key: null, hint: null, desc: CSM assigned to this client - used for workload balancing
+          and retention responsibility}
+      location_count: {type: UInt16   default 1, key: null, hint: null, desc: Number of physical locations client operates - identifies multi-location
+          opportunities for location-based products}
+      mid_count: {type: UInt16   default 0, key: null, hint: null, desc: 'Number of merchant IDs client has - tracks payment processing scale,
+          0 means not yet processing'}
+      created_at: {type: DateTime default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Most recent update timestamp - used by ReplacingMergeTree for deduplication}
+  platform_processor_relationships:
+    type: TABLE
+    domain: general
+    description: Platform-processor relationships with data availability metadata
+    pk: relationship_id
+    fk: {}
+    columns:
+      relationship_id: {type: String, key: PK, hint: null, desc: ''}
+      platform_id: {type: String, key: null, hint: null, desc: ''}
+      processor_id: {type: String, key: null, hint: null, desc: '', mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null,
+            source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map
+              from appropriate source system processor dimension or input.}]}
+      processor_name: {type: String, key: null, hint: null, desc: '', mapping_rules: [{if_source_system: stripe, value: StripeConnect, source_table: null,
+            source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map
+              from appropriate source system processor dimension or input.}]}
+      relationship_type: {type: String, key: null, hint: null, desc: ''}
+      relationship_status: {type: String, key: null, hint: null, desc: ''}
+      handles_card_payments: {type: UInt8          default 1, key: null, hint: null, desc: ''}
+      handles_ach_payments: {type: UInt8          default 0, key: null, hint: null, desc: ''}
+      handles_wallet_payments: {type: UInt8          default 0, key: null, hint: null, desc: ''}
+      data_availability_level: {type: String, key: null, hint: null, desc: ''}
+      provides_interchange_detail: {type: UInt8, key: null, hint: null, desc: ''}
+      provides_transaction_count: {type: UInt8, key: null, hint: null, desc: ''}
+      provides_client_detail: {type: UInt8, key: null, hint: null, desc: ''}
+      provides_channel_detail: {type: UInt8, key: null, hint: null, desc: ''}
+      provides_card_detail: {type: UInt8, key: null, hint: null, desc: ''}
+      pricing_model: {type: String, key: null, hint: null, desc: ''}
+      activation_date: {type: Date, key: null, hint: null, desc: ''}
+      sunset_date: {type: Nullable(Date), key: null, hint: null, desc: ''}
+      last_30d_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: ''}
+      interchange_basis_points: {type: Nullable(Decimal(5, 2)), key: null, hint: null, desc: Interchange rate in basis points}
+      per_transaction_cents: {type: Nullable(Decimal(6, 2)), key: null, hint: null, desc: Per-transaction fee in cents}
+      flat_rate_percentage: {type: Nullable(Decimal(5, 4)), key: null, hint: null, desc: Flat rate percentage}
+      flat_per_transaction_fee: {type: Nullable(Decimal(6, 2)), key: null, hint: null, desc: Flat per-transaction fee}
+      revenue_share_percentage: {type: Nullable(Decimal(5, 2)), key: null, hint: null, desc: Revenue share percentage}
+      qualified_rate: {type: Nullable(Decimal(5, 4)), key: null, hint: null, desc: Qualified rate}
+      mid_qualified_rate: {type: Nullable(Decimal(5, 4)), key: null, hint: null, desc: Mid-qualified rate}
+      non_qualified_rate: {type: Nullable(Decimal(5, 4)), key: null, hint: null, desc: Non-qualified rate}
+      last_30d_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Last 30 days processing volume}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: ''}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: ''}
+  platform_product_catalog:
+    type: DIMENSION
+    domain: reference
+    description: Master product catalog for all platform offerings - defines pricing, availability, and product relationships
+    pk: product_id
+    fk:
+      platform_id: platforms.platform_id
+    columns:
+      product_id: {type: String, key: PK, hint: null, desc: Unique identifier for this product SKU - primary key}
+      product_code: {type: String, key: null, hint: null, desc: Short product code for internal reference}
+      product_name: {type: String, key: null, hint: null, desc: Product name shown to clients}
+      product_description: {type: String, key: null, hint: null, desc: Detailed product description}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms - which platform offers this product}
+      platform_name: {type: String, key: null, hint: null, desc: Platform name - denormalized}
+      product_category: {type: String, key: null, hint: null, desc: 'High-level category: payments, software, hardware, lending, analytics'}
+      product_type: {type: String, key: null, hint: null, desc: 'Specific type: payment_processing, subscription_software, terminal, integration'}
+      product_tier: {type: String, key: null, hint: null, desc: 'Tier level: starter, professional, enterprise'}
+      is_core_product: {type: UInt8, key: null, hint: null, desc: 'Included in base platform: 1=yes, 0=no'}
+      is_add_on: {type: UInt8, key: null, hint: null, desc: 'Available as add-on: 1=yes, 0=no'}
+      requires_product_id: {type: String, key: null, hint: null, desc: Prerequisite product ID if any}
+      pricing_model: {type: String, key: null, hint: null, desc: 'Pricing structure: flat_monthly, per_transaction, percentage, tiered, usage_based'}
+      transaction_fee_bps: {type: UInt16, key: null, hint: null, desc: 'Transaction fee in basis points: 290 = 2.9%'}
+      volume_tiers: {type: String, key: null, hint: null, desc: JSON string with tier breakpoints}
+      available_for_verticals: {type: String, key: null, hint: null, desc: Comma-separated verticals}
+      available_channels: {type: String, key: null, hint: null, desc: Comma-separated channels}
+      compliance_required: {type: String, key: null, hint: null, desc: 'Required compliance: PCI, GDPR, AML'}
+      launch_date: {type: Date, key: null, hint: null, desc: Date product became available}
+      sunset_date: {type: Nullable(Date), key: null, hint: null, desc: Date product will be discontinued}
+      is_active: {type: UInt8, key: null, hint: null, desc: 'Currently available: 1=yes, 0=no'}
+      is_beta: {type: UInt8, key: null, hint: null, desc: 'Still in beta: 1=yes, 0=no'}
+      sales_priority: {type: UInt8, key: null, hint: null, desc: Sales priority (1-10)}
+      monthly_fee: {type: Decimal(10, 2), key: null, hint: null, desc: Base monthly subscription fee}
+      setup_fee: {type: Decimal(10, 2), key: null, hint: null, desc: One-time setup fee}
+      transaction_fee_flat: {type: Decimal(8, 2), key: null, hint: null, desc: Flat fee per transaction}
+      minimum_monthly_fee: {type: Decimal(10, 2), key: null, hint: null, desc: Minimum monthly charge}
+      commission_percentage: {type: Decimal(5, 2), key: null, hint: null, desc: Sales commission rate}
+      target_attach_rate: {type: Decimal(5, 2), key: null, hint: null, desc: Target percentage of clients that should have this product}
+      created_at: {type: DateTime, key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime, key: null, hint: null, desc: Most recent update timestamp}
+      version: {type: UInt32, key: null, hint: null, desc: Version for ReplacingMergeTree}
+  platforms:
+    type: DIMENSION
+    domain: reference
+    description: Product platforms and brands within the SaaS company - enables multi-brand performance tracking and vertical segmentation
+    pk: saas_company_id
+    fk: {}
+    columns:
+      platform_id: {type: String, key: null, hint: null, desc: Unique identifier for this platform/brand - used throughout schema as foreign key}
+      saas_company_id: {type: String, key: PK, hint: null, desc: Parent SaaS company that owns this platform - enables roll-up reporting across
+          all platforms}
+      platform_name: {type: String, key: null, hint: null, desc: 'Customer-facing platform name - how clients refer to your product (e.g., "DonorPerfect")'}
+      platform_brand: {type: String, key: null, hint: null, desc: Brand name if different from platform name - used for white-label or rebranded
+          offerings}
+      platform_legal_name: {type: String   default '', key: null, hint: null, desc: Legal entity name if platform operates as separate LLC - needed
+          for regulatory filings}
+      vertical_focus: {type: String, key: null, hint: null, desc: Primary industry vertical this platform serves - enables vertical-specific analytics
+          and benchmarking}
+      platform_model: {type: String, key: null, hint: null, desc: 'Business model type: vertical_saas (industry-specific), marketplace (multi-sided),
+          embedded_payments (API-first)'}
+      payment_enabled: {type: UInt8    default 0, key: null, hint: null, desc: 'Flag indicating if this platform has launched payment processing:
+          1=enabled, 0=not yet launched'}
+      payment_launch_date: {type: Nullable(Date), key: null, hint: null, desc: Date payment processing went live - used to calculate time-to-monetization
+          and payment tenure}
+      headquarters_location_id: {type: String   default '', key: null, hint: null, desc: Primary business location for this platform - used for
+          state-specific compliance requirements}
+      platform_launch_date: {type: Date, key: null, hint: null, desc: Date this platform/product first launched - used to calculate platform age
+          and maturity cohorts}
+      platform_status: {type: String   default 'active', key: null, hint: null, desc: 'Current operational status: active, beta, sunset, deprecated
+          - filters out non-active platforms in analytics'}
+      created_at: {type: DateTime default now(), key: null, hint: null, desc: Record creation timestamp in analytics database}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Most recent update timestamp - used by ReplacingMergeTree for version
+          control}
+  processors:
+    type: DIMENSION
+    domain: reference
+    description: Payment processor master list - defines available processors and their capabilities
+    pk: processor_id
+    fk: {}
+    columns:
+      processor_id: {type: String, key: PK, hint: null, desc: Unique identifier for processor (primary key). For Stripe Connect use PROC-STRIPE.,
+        mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null, source_column: null, notes: Hardcode only when source
+              system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension
+              or input.}]}
+      processor_name: {type: String, key: null, hint: null, desc: Processor display name. For Stripe Connect use StripeConnect., mapping_rules: [
+          {if_source_system: stripe, value: StripeConnect, source_table: null, source_column: null, notes: Hardcode only when source system is
+              Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map from appropriate source system processor dimension or input.}]}
+      processor_type: {type: String, key: null, hint: null, desc: 'Processor classification: gateway, front_end, back_end, iso - determines integration
+          approach'}
+      supports_cards: {type: UInt8         default 1, key: null, hint: null, desc: 'Can process card payments: 1=yes, 0=no'}
+      supports_ach: {type: UInt8         default 0, key: null, hint: null, desc: 'Can process ACH payments: 1=yes, 0=no'}
+      supports_wallets: {type: UInt8         default 0, key: null, hint: null, desc: 'Can process digital wallets (Apple Pay, Google Pay): 1=yes,
+          0=no'}
+      provides_daily_data: {type: UInt8         default 1, key: null, hint: null, desc: 'Provides daily transaction data: 1=yes, 0=no - determines
+          data availability'}
+      provides_mid_level_breakdown: {type: UInt8         default 0, key: null, hint: null, desc: 'Provides MID-level detail: 1=yes, 0=no - enables
+          location-level analysis'}
+      is_active: {type: UInt8         default 1, key: null, hint: null, desc: 'Currently active processor: 1=yes, 0=no - filters active processors'}
+      integration_start_date: {type: Date, key: null, hint: null, desc: Date integration began with this processor}
+      integration_end_date: {type: Nullable(Date), key: null, hint: null, desc: Date integration ended if no longer active}
+      client_percentage: {type: Decimal(5, 2) default 0, key: null, hint: null, desc: Percentage of clients using this processor - tracks processor penetration}
+      created_at: {type: DateTime      default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime      default now(), key: null, hint: null, desc: Most recent update timestamp}
+  product_bundles:
+    type: DIMENSION
+    domain: reference
+    description: Product bundles with promotional pricing - enables bundle performance tracking
+    pk: bundle_id
+    fk:
+      platform_id: platforms.platform_id
+    columns:
+      bundle_id: {type: String, key: PK, hint: null, desc: Unique identifier for this bundle - primary key}
+      bundle_name: {type: String, key: null, hint: null, desc: Bundle name}
+      bundle_description: {type: String, key: null, hint: null, desc: Detailed description}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      platform_name: {type: String, key: null, hint: null, desc: Platform name - denormalized}
+      included_product_ids: {type: String, key: null, hint: null, desc: Comma-separated product IDs in bundle}
+      bundle_type: {type: String, key: null, hint: null, desc: 'Bundle type: starter_pack, growth_pack, enterprise_suite'}
+      available_for_tiers: {type: String, key: null, hint: null, desc: Which tiers can purchase}
+      available_for_verticals: {type: String, key: null, hint: null, desc: Which verticals can purchase}
+      launch_date: {type: Date, key: null, hint: null, desc: Date bundle became available}
+      sunset_date: {type: Nullable(Date), key: null, hint: null, desc: Date bundle will be discontinued}
+      is_active: {type: UInt8, key: null, hint: null, desc: 'Currently available: 1=yes, 0=no'}
+      regular_price: {type: Decimal(10, 2), key: null, hint: null, desc: Sum of individual product prices}
+      bundle_price: {type: Decimal(10, 2), key: null, hint: null, desc: Discounted bundle price}
+      savings_amount: {type: Decimal(10, 2), key: null, hint: null, desc: Dollar savings from bundle}
+      savings_percentage: {type: Decimal(5, 2), key: null, hint: null, desc: Percentage savings from bundle}
+      created_at: {type: DateTime, key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime, key: null, hint: null, desc: Most recent update timestamp}
+      version: {type: UInt32, key: null, hint: null, desc: Version for ReplacingMergeTree}
+  product_revenue:
+    type: FACT_MONTHLY
+    domain: revenue
+    description: Monthly product revenue with P&L breakdown - enables product profitability analysis
+    pk: product_id
+    fk:
+      platform_id: platforms.platform_id
+      client_id: platform_clients.client_id
+      product_id: platform_product_catalog.product_id
+      subscription_id: client_product_subscriptions.subscription_id
+    columns:
+      revenue_year: {type: UInt16, key: null, hint: null, desc: Revenue year}
+      revenue_month: {type: UInt8, key: null, hint: null, desc: Revenue month (1-12)}
+      revenue_date: {type: Date, key: null, hint: null, desc: First day of revenue month}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms}
+      platform_name: {type: String, key: null, hint: null, desc: Platform name - denormalized}
+      client_id: {type: String, key: FK, hint: null, desc: Foreign key to platform_clients}
+      client_name: {type: String, key: null, hint: null, desc: Client name - denormalized}
+      product_id: {type: String, key: PK, hint: null, desc: Foreign key to platform_product_catalog}
+      product_name: {type: String, key: null, hint: null, desc: Product name - denormalized}
+      product_category: {type: String, key: null, hint: null, desc: Product category - denormalized}
+      subscription_id: {type: String, key: FK, hint: null, desc: Foreign key to client_product_subscriptions}
+      active_users_count: {type: UInt32, key: null, hint: null, desc: Number of active users}
+      transaction_count: {type: UInt32, key: null, hint: null, desc: Number of transactions}
+      client_state: {type: String, key: null, hint: null, desc: Client state - denormalized}
+      client_region: {type: String, key: null, hint: null, desc: Client region - denormalized}
+      vertical: {type: String, key: null, hint: null, desc: Client vertical - denormalized}
+      product_tier: {type: String, key: null, hint: null, desc: Product tier - denormalized}
+      monthly_recurring_revenue: {type: Decimal(10, 2), key: null, hint: null, desc: Subscription fees for the month}
+      usage_revenue: {type: Decimal(18, 2), key: null, hint: null, desc: Transaction-based revenue}
+      setup_fees: {type: Decimal(10, 2), key: null, hint: null, desc: One-time setup fees}
+      overage_fees: {type: Decimal(10, 2), key: null, hint: null, desc: Fees for usage above tier limits}
+      total_revenue: {type: Decimal(18, 2), key: null, hint: null, desc: Sum of all revenue components}
+      cost_of_goods_sold: {type: Decimal(18, 2), key: null, hint: null, desc: Direct costs: interchange, processor fees, API costs}
+      gross_profit: {type: Decimal(18, 2), key: null, hint: null, desc: Revenue minus COGS}
+      gross_margin_pct: {type: Decimal(5, 2), key: null, hint: null, desc: Gross profit as percentage of revenue}
+      transaction_volume: {type: Decimal(18, 2), key: null, hint: null, desc: Total dollar volume processed}
+      created_at: {type: DateTime, key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime, key: null, hint: null, desc: Most recent update timestamp}
+      version: {type: UInt32, key: null, hint: null, desc: Version for ReplacingMergeTree}
+  saas_clients_unattached:
+    type: ENTITY
+    domain: sales
+    description: SaaS clients without payment processing - track attach rate
+    pk: prospect_id
+    fk:
+      platform_id: platforms.platform_id
+    columns:
+      prospect_id: {type: String, key: PK, hint: null, desc: Unique identifier for prospect}
+      platform_id: {type: String, key: FK, hint: null, desc: Foreign key to platforms table}
+      prospect_name: {type: String, key: null, hint: null, desc: Business name of prospect}
+      location_id: {type: String         default '', key: null, hint: null, desc: Geographic location identifier}
+      prospect_status: {type: String         default 'new', key: null, hint: null, desc: 'Current status: new, qualified, demo_scheduled, contract_sent,
+          onboarding, lost, converted'}
+      prospect_type: {type: String         default 'direct', key: null, hint: null, desc: 'Lead source type: direct, inbound, outbound, referral,
+          partner'}
+      current_vendor: {type: String         default '', key: null, hint: null, desc: Current payment processor name}
+      current_pricing_model: {type: String         default '', key: null, hint: null, desc: 'Current pricing structure (interchange_plus, flat_rate,
+          tiered)'}
+      current_rate_percentage: {type: Nullable(Float64), key: null, hint: null, desc: Current effective processing rate as percentage}
+      current_flat_fee: {type: Nullable(Float64), key: null, hint: null, desc: Current flat per-transaction fee in dollars}
+      competitive_pain_points: {type: String         default '', key: null, hint: null, desc: Reasons for considering switch}
+      estimated_monthly_txn_count: {type: UInt32         default 0, key: null, hint: null, desc: Estimated monthly transaction count}
+      assigned_sales_rep_id: {type: Nullable(UInt64), key: null, hint: null, desc: Sales rep ID who owns this prospect}
+      discovery_date: {type: Nullable(Date), key: null, hint: null, desc: Date prospect was first identified}
+      qualification_date: {type: Nullable(Date), key: null, hint: null, desc: Date prospect was qualified}
+      expected_close_date: {type: Nullable(Date), key: null, hint: null, desc: Projected close date}
+      converted_to_client_id: {type: Nullable(String), key: null, hint: null, desc: Client ID if converted (FK to platform_clients)}
+      actual_close_date: {type: Nullable(Date), key: null, hint: null, desc: Actual date closed (won or lost)}
+      lost_reason: {type: String         default '', key: null, hint: null, desc: 'Reason if lost: price, competitor, timing, features'}
+      notes: {type: String         default '', key: null, hint: null, desc: Sales notes and context}
+      estimated_monthly_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Estimated monthly payment processing volume}
+      opportunity_value_annual: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Projected annual revenue if converted}
+      created_at: {type: DateTime       default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime       default now(), key: null, hint: null, desc: Last update timestamp}
+  saas_company:
+    type: PRIMARY_ENTITY
+    domain: company
+    description: Top-level SaaS company entity - represents your company using Aris Insights for payments analytics
+    pk: company_id
+    fk: {}
+    columns:
+      company_id: {type: String, key: PK, hint: null, desc: Unique identifier for the SaaS company - typically your company}
+      company_name: {type: String, key: null, hint: null, desc: Business name used in marketing and customer-facing materials}
+      company_legal_name: {type: String, key: null, hint: null, desc: Legal entity name as registered with state/country - used for contracts
+          and compliance}
+      industry_vertical: {type: String, key: null, hint: null, desc: 'Primary industry vertical served: nonprofit, healthcare, fitness, restaurant,
+          retail, b2b_saas - used for cohort analysis and benchmarking'}
+      platform_count: {type: UInt8, key: null, hint: null, desc: Number of distinct platforms/brands operated - tracks portfolio size for multi-brand
+          companies}
+      headquarters_location_id: {type: String   default '', key: null, hint: null, desc: Reference to locations table for HQ address - used for
+          multi-state tax reporting}
+      created_at: {type: DateTime default now(), key: null, hint: null, desc: Timestamp when company record was first created in system}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Timestamp of most recent update - used by ReplacingMergeTree for
+          deduplication}
+  sales_teams:
+    type: DIMENSION
+    domain: reference
+    description: Sales and customer success team members - tracks personnel for territory management and commission tracking
+    pk: person_id
+    fk:
+      manager_id: sales_teams.person_id
+    columns:
+      person_id: {type: UInt64, key: PK, hint: null, desc: Unique identifier for this person - primary key}
+      full_name: {type: String, key: null, hint: null, desc: Full name of team member}
+      email: {type: String   default '', key: null, hint: null, desc: Email address}
+      role: {type: String, key: null, hint: null, desc: 'Role: sales_rep, account_executive, customer_success_manager, sales_manager'}
+      title: {type: String   default '', key: null, hint: null, desc: Job title}
+      territory: {type: String   default '', key: null, hint: null, desc: Geographic or vertical territory assigned}
+      region: {type: String   default '', key: null, hint: null, desc: Geographic region}
+      manager_id: {type: Nullable(UInt64), key: FK, hint: null, desc: Foreign key to sales_teams - reports to which manager}
+      start_date: {type: Date, key: null, hint: null, desc: Employment start date}
+      termination_date: {type: Nullable(Date), key: null, hint: null, desc: Employment end date if no longer employed}
+      status: {type: String   default 'active', key: null, hint: null, desc: 'Status: active, inactive, terminated'}
+      created_at: {type: DateTime default now(), key: null, hint: null, desc: Record creation timestamp}
+      updated_at: {type: DateTime default now(), key: null, hint: null, desc: Most recent update timestamp}
+  vsaas_entity_directory:
+    type: UTILITY
+    domain: search
+    description: Entity search directory for name-based and AI queries
+    pk: entity_id
+    fk: {}
+    columns:
+      entity_id: {type: String, key: PK, hint: null, desc: ''}
+      entity_type: {type: String, key: null, hint: null, desc: ''}
+      entity_name: {type: String, key: null, hint: null, desc: ''}
+      entity_legal_name: {type: String, key: null, hint: null, desc: ''}
+      entity_status: {type: String, key: null, hint: null, desc: ''}
+      entity_tier: {type: Nullable(String), key: null, hint: null, desc: ''}
+      parent_platform_id: {type: Nullable(String), key: null, hint: null, desc: ''}
+      parent_platform_name: {type: Nullable(String), key: null, hint: null, desc: ''}
+      parent_client_id: {type: Nullable(String), key: null, hint: null, desc: ''}
+      parent_client_name: {type: Nullable(String), key: null, hint: null, desc: ''}
+      account_executive_id: {type: Nullable(UInt64), key: null, hint: null, desc: ''}
+      account_executive_name: {type: Nullable(String), key: null, hint: null, desc: ''}
+      assigned_sales_rep_id: {type: Nullable(UInt64), key: null, hint: null, desc: ''}
+      assigned_sales_rep_name: {type: Nullable(String), key: null, hint: null, desc: ''}
+      location_state: {type: String   default '', key: null, hint: null, desc: ''}
+      location_region: {type: String   default '', key: null, hint: null, desc: ''}
+      location_city: {type: Nullable(String), key: null, hint: null, desc: ''}
+      processor_id: {type: Nullable(String), key: null, hint: null, desc: '', mapping_rules: [{if_source_system: stripe, value: PROC-STRIPE, source_table: null,
+            source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do not hardcode; map
+              from appropriate source system processor dimension or input.}]}
+      processor_name: {type: Nullable(String), key: null, hint: null, desc: '', mapping_rules: [{if_source_system: stripe, value: StripeConnect,
+            source_table: null, source_column: null, notes: Hardcode only when source system is Stripe.}, {if_source_system: not_stripe, notes: Do
+              not hardcode; map from appropriate source system processor dimension or input.}]}
+      signup_date: {type: Nullable(Date), key: null, hint: null, desc: ''}
+      first_transaction_date: {type: Nullable(Date), key: null, hint: null, desc: ''}
+      churn_date: {type: Nullable(Date), key: null, hint: null, desc: ''}
+      client_count: {type: Nullable(UInt32), key: null, hint: null, desc: ''}
+      location_count: {type: Nullable(UInt32), key: null, hint: null, desc: ''}
+      search_keywords: {type: String   default '', key: null, hint: null, desc: ''}
+      tags: {type: String   default '', key: null, hint: null, desc: ''}
+      current_monthly_volume: {type: Nullable(Decimal(18, 2)), key: null, hint: null, desc: Current monthly processing volume}
+      current_monthly_revenue: {type: Nullable(Decimal(18, 2)), key: null, hint: null, desc: Current monthly revenue}
+      current_mrr: {type: Nullable(Decimal(8, 2)), key: null, hint: null, desc: Current monthly recurring revenue}
+      last_updated: {type: DateTime default now(), key: null, hint: null, desc: ''}
+  vsaas_performance_snapshot:
+    type: UTILITY
+    domain: search
+    description: Current performance snapshot for quick AI queries
+    pk: entity_id
+    fk: {}
+    columns:
+      snapshot_date: {type: Date, key: null, hint: null, desc: ''}
+      entity_id: {type: String, key: PK, hint: null, desc: ''}
+      entity_type: {type: String, key: null, hint: null, desc: ''}
+      entity_name: {type: String, key: null, hint: null, desc: ''}
+      mtd_transaction_count: {type: UInt32         default 0, key: null, hint: null, desc: ''}
+      mom_volume_growth_pct: {type: Nullable(Float64), key: null, hint: null, desc: ''}
+      mom_revenue_growth_pct: {type: Nullable(Float64), key: null, hint: null, desc: ''}
+      volume_rank: {type: Nullable(UInt32), key: null, hint: null, desc: ''}
+      revenue_rank: {type: Nullable(UInt32), key: null, hint: null, desc: ''}
+      mrr_change_pct: {type: Nullable(Float64), key: null, hint: null, desc: ''}
+      churn_risk_score: {type: Nullable(Float64), key: null, hint: null, desc: ''}
+      nps_score: {type: Nullable(Int8), key: null, hint: null, desc: ''}
+      health_status: {type: String         default 'healthy', key: null, hint: null, desc: ''}
+      mtd_volume: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Month-to-date processing volume}
+      mtd_revenue: {type: Decimal(18, 2) default 0, key: null, hint: null, desc: Month-to-date revenue}
+      current_mrr: {type: Nullable(Decimal(8, 2)), key: null, hint: null, desc: Current monthly recurring revenue}
+      last_updated: {type: DateTime       default now(), key: null, hint: null, desc: ''}
+  vsaas_relationship_map:
+    type: UTILITY
+    domain: search
+    description: Entity relationship graph for traversal queries
+    pk: source_entity_id
+    fk: {}
+    columns:
+      source_entity_id: {type: String, key: PK, hint: null, desc: ''}
+      source_entity_type: {type: String, key: null, hint: null, desc: ''}
+      source_entity_name: {type: String, key: null, hint: null, desc: ''}
+      target_entity_id: {type: String, key: null, hint: null, desc: ''}
+      target_entity_type: {type: String, key: null, hint: null, desc: ''}
+      target_entity_name: {type: String, key: null, hint: null, desc: ''}
+      relationship_type: {type: String, key: null, hint: null, desc: ''}
+      relationship_strength: {type: Float64  default 0.5, key: null, hint: null, desc: ''}
+      relationship_start: {type: Nullable(Date), key: null, hint: null, desc: ''}
+      relationship_end: {type: Nullable(Date), key: null, hint: null, desc: ''}
+      is_active: {type: UInt8    default 1, key: null, hint: null, desc: ''}
+      combined_volume: {type: Nullable(Decimal(18, 2)), key: null, hint: null, desc: Combined transaction volume between entities}
+      last_updated: {type: DateTime default now(), key: null, hint: null, desc: ''}
+  vsaas_search_index:
+    type: UTILITY
+    domain: search
+    description: Search index for fast entity lookup - optimized for AI natural language search
+    pk: entity_id
+    fk:
+      entity_id: vsaas_entity_directory.entity_id
+    columns:
+      search_term: {type: String, key: null, hint: null, desc: Searchable term}
+      search_term_normalized: {type: String, key: null, hint: null, desc: Normalized term for matching}
+      entity_id: {type: String, key: PK, hint: null, desc: Foreign key to vsaas_entity_directory}
+      entity_type: {type: String, key: null, hint: null, desc: Entity type}
+      entity_name: {type: String, key: null, hint: null, desc: Entity name}
+      relevance_score: {type: UInt8    default 1., key: null, hint: null, desc: Relevance score (0-100)}
+      last_updated: {type: DateTime default now(), key: null, hint: null, desc: Last update timestamp}

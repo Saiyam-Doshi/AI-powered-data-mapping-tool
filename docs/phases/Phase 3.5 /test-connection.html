@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Backend Connection Test</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
+    .status { padding: 20px; margin: 20px 0; border-radius: 8px; }
+    .success { background: #dcfce7; border: 2px solid #059669; color: #059669; }
+    .error { background: #fee2e2; border: 2px solid #dc2626; color: #dc2626; }
+    .loading { background: #dbeafe; border: 2px solid #2563eb; color: #2563eb; }
+    pre { background: #f3f4f6; padding: 15px; border-radius: 6px; overflow-x: auto; }
+    button { padding: 10px 20px; background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+    button:hover { background: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <h1>🔍 Backend Connection Test</h1>
+  <p>Testing connection to <code>http://localhost:8000</code></p>
+  
+  <div id="status" class="status loading">⏳ Testing connection...</div>
+  
+  <h2>Test Results:</h2>
+  <div id="results"></div>
+  
+  <button onclick="runTests()">🔄 Run Tests Again</button>
+  
+  <script>
+    async function runTests() {
+      const statusDiv = document.getElementById('status');
+      const resultsDiv = document.getElementById('results');
+      
+      statusDiv.className = 'status loading';
+      statusDiv.innerHTML = '⏳ Testing connection...';
+      resultsDiv.innerHTML = '';
+      
+      const tests = [
+        {
+          name: 'Health Check',
+          url: 'http://localhost:8000/api/phase35/health',
+          description: 'Verify backend is running'
+        },
+        {
+          name: 'Data Endpoint',
+          url: 'http://localhost:8000/api/phase35/data',
+          description: 'Load mappings and metadata'
+        },
+        {
+          name: 'Context Info',
+          url: 'http://localhost:8000/api/phase35/context-info',
+          description: 'Check available data sources'
+        }
+      ];
+      
+      let allPassed = true;
+      
+      for (const test of tests) {
+        try {
+          const startTime = Date.now();
+          const response = await fetch(test.url);
+          const duration = Date.now() - startTime;
+          const data = await response.json();
+          
+          resultsDiv.innerHTML += `
+            <div style="margin: 20px 0; padding: 15px; background: #dcfce7; border-left: 4px solid #059669; border-radius: 4px;">
+              <h3 style="margin: 0 0 10px 0; color: #059669;">✅ ${test.name}</h3>
+              <p style="margin: 5px 0; color: #374151;">${test.description}</p>
+              <p style="margin: 5px 0; color: #6b7280; font-size: 13px;">Response time: ${duration}ms</p>
+              <details>
+                <summary style="cursor: pointer; color: #2563eb; font-size: 13px;">View Response</summary>
+                <pre style="margin-top: 10px; font-size: 12px;">${JSON.stringify(data, null, 2)}</pre>
+              </details>
+            </div>
+          `;
+        } catch (error) {
+          allPassed = false;
+          resultsDiv.innerHTML += `
+            <div style="margin: 20px 0; padding: 15px; background: #fee2e2; border-left: 4px solid #dc2626; border-radius: 4px;">
+              <h3 style="margin: 0 0 10px 0; color: #dc2626;">❌ ${test.name}</h3>
+              <p style="margin: 5px 0; color: #374151;">${test.description}</p>
+              <p style="margin: 5px 0; color: #dc2626; font-size: 13px;">Error: ${error.message}</p>
+              <details>
+                <summary style="cursor: pointer; color: #2563eb; font-size: 13px;">Troubleshooting</summary>
+                <div style="margin-top: 10px; font-size: 13px; color: #374151;">
+                  <p><strong>Possible causes:</strong></p>
+                  <ul>
+                    <li>Backend not running on port 8000</li>
+                    <li>CORS configuration issue</li>
+                    <li>Firewall blocking the connection</li>
+                  </ul>
+                  <p><strong>Solutions:</strong></p>
+                  <ul>
+                    <li>Run: <code>cd backend && source venv/bin/activate && python -m uvicorn app.main:app --reload --port 8000</code></li>
+                    <li>Check terminal for backend errors</li>
+                    <li>Verify port 8000 is not blocked</li>
+                  </ul>
+                </div>
+              </details>
+            </div>
+          `;
+        }
+      }
+      
+      if (allPassed) {
+        statusDiv.className = 'status success';
+        statusDiv.innerHTML = '✅ All tests passed! Backend is running correctly.';
+      } else {
+        statusDiv.className = 'status error';
+        statusDiv.innerHTML = '❌ Some tests failed. Check results below.';
+      }
+    }
+    
+    // Run tests on page load
+    runTests();
+  </script>
+</body>
+</html>

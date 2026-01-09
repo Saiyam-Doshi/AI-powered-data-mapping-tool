@@ -1,0 +1,79 @@
+raw_text: |
+  The connected_account_charges table contains detailed information about charges created on connected accounts. Here's a comprehensive overview of the columns:
+
+  Basic Charge Information
+
+  id: Unique identifier for the charge, prefixed with "ch_"
+  object: Always "charge"
+  account: ID of the connected account that processed this charge
+  amount: Amount charged in smallest currency unit (cents, pence, etc.)
+  amount_refunded: Amount refunded in smallest currency unit
+  currency: Three-letter ISO currency code
+  created: Timestamp when the charge was created
+  description: Description of the charge
+  status: Current status (succeeded, pending, failed)
+  Customer Information
+
+  customer_id: ID of the customer associated with the charge
+  customer_email: Email address of the customer
+  customer_name: Name of the customer
+  billing_email: Billing email address
+  receipt_email: Email where receipt was sent
+  receipt_number: Receipt number
+  receipt_url: URL to the receipt
+  shipping_name, shipping_phone: Shipping contact details
+  shipping_address_line1, shipping_address_line2: Shipping address
+  shipping_address_city, shipping_address_state: City and state for shipping
+  shipping_address_country, shipping_address_postal_code: Country and postal code
+  Payment Method Details
+
+  payment_method_id: ID of the payment method used
+  payment_method_type: Type of payment method (card, bank_transfer, etc.)
+  card_brand: Card brand (Visa, Mastercard, etc.)
+  card_last4: Last 4 digits of the card
+  card_exp_month, card_exp_year: Card expiration date
+  card_funding: Card funding type (credit, debit, prepaid)
+  card_country: Country where the card was issued
+  card_network: Card network (Visa, Mastercard, etc.)
+  card_wallet: Digital wallet used (apple_pay, google_pay, etc.)
+  Transaction Details
+
+  payment_intent_id: Associated payment intent ID
+  captured: Boolean indicating if the charge has been captured
+  paid: Boolean indicating if the payment has been paid
+  refunded: Boolean indicating if the charge has been refunded
+  disputed: Boolean indicating if the charge has been disputed
+  failure_code: Reason for failure if the charge failed
+  failure_message: Detailed failure message
+  outcome_type: Outcome of the charge (authorized, manual_review, etc.)
+  outcome_risk_level: Risk level (normal, elevated, highest)
+  outcome_risk_score: Numeric risk score
+  outcome_seller_message: Message about the outcome
+  outcome_network_status: Status from the card network
+  Fee Information
+
+  application_fee_id: ID of the application fee taken by your platform
+  application_fee_amount: Amount of application fee in smallest currency unit
+  balance_transaction_id: ID of the balance transaction associated with this charge
+  fee: Total fees (Stripe + application) in smallest currency unit
+  net: Net amount after fees in smallest currency unit
+  Authorization Details
+
+  amount_capturable: Amount that can be captured
+  amount_captured: Amount that has been captured
+  authorization_code: Authorization code from the card network
+  calculated_statement_descriptor: Statement descriptor that appears on customer's statement
+  statement_descriptor: Statement descriptor set during charge creation
+  statement_descriptor_suffix: Additional text appended to the statement descriptor
+  network_transaction_id: ID assigned by the card network
+  Metadata & References
+
+  metadata: Key-value pairs for storing additional information
+  invoice_id: Associated invoice ID
+  order_id: Associated order ID
+  source_id: ID of the source used for the charge
+  transfer_id: ID of the transfer associated with this charge
+  transfer_group: Transfer group this charge belongs to
+  on_behalf_of: Account ID the charge was created on behalf of
+  review_id: ID of the review associated with the charge
+  This table provides comprehensive details about all charges processed by your connected accounts and can be joined with other tables (like connected_account_refunds, connected_account_disputes, etc.) to build complete transaction histories.

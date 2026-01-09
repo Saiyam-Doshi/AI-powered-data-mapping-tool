@@ -1,0 +1,80 @@
+raw_text: |
+  Connected Accounts Table Overview
+
+  The connected_accounts table contains detailed information about all accounts connected to your platform. Here's a comprehensive overview of the columns:
+
+  Basic Account Information
+
+  id: Unique identifier for the account, prefixed with "acct_"
+  object: Always "account"
+  business_name: Name of the business
+  business_type: Type of business (individual, company, non_profit, government_entity)
+  display_name: Shortened name suitable for display
+  email: Primary contact email address
+  default_currency: Three-letter ISO code for the account's default currency
+  statement_descriptor: Statement descriptor that appears on customers' statements
+  timezone: Time zone used for the account's reporting
+  Address & Location
+
+  country: Two-letter country code
+  city: City where the business is located
+  line1, line2: Street address
+  postal_code: ZIP or postal code
+  state: State, county, province, or region
+  phone: Contact phone number
+  Account Status
+
+  charges_enabled: Boolean indicating if the account can process charges
+  payouts_enabled: Boolean indicating if the account can receive payouts
+  disabled_reason: Reason if account is disabled
+  details_submitted: Boolean indicating if the account has submitted required information
+  created: Timestamp when the account was created
+  deactivated: Boolean indicating if the account is deactivated
+  Requirements
+
+  requirements_currently_due: Array of verification fields currently due
+  requirements_past_due: Array of verification fields past due
+  requirements_eventually_due: Array of verification fields due in the future
+  requirements_disabled_reason: Reason why the account has been disabled
+  future_requirements_currently_due: Similar fields for upcoming new requirements
+  future_requirements_past_due: Past due future requirements
+  future_requirements_eventually_due: Eventually due future requirements
+  Verification Data
+
+  For Individual Accounts
+
+  first_name, last_name: Individual's name
+  dob_day, dob_month, dob_year: Date of birth
+  ssn_last_4: Last 4 digits of SSN (US accounts)
+  id_number: Government-issued ID number
+  id_provided: Boolean indicating if ID verification has been provided
+  For Company Accounts
+
+  company_name: Legal name of the company
+  company_tax_id: Tax ID number
+  company_registration_number: Business registration number
+  company_directors_provided: Boolean indicating if director information is provided
+  company_owners_provided: Boolean indicating if ownership information is provided
+  Banking Information
+
+  external_accounts_count: Number of external accounts attached
+  default_external_account_id: ID of the default external account for payouts
+  default_external_account_bank_name: Bank name of default external account
+  default_external_account_last4: Last 4 digits of bank account or card
+  Platform Relationship
+
+  charges_count: Number of charges processed
+  total_volume: Total payment volume processed
+  created_by: ID of the account that created this account
+  application: ID of the associated application
+  capabilities: Object containing enabled capabilities (transfers, card_payments, etc.)
+  Metadata & Custom Fields
+
+  metadata: Key-value pairs for storing additional information
+  settings: Object containing account settings
+  tos_acceptance_date: Timestamp of Terms of Service acceptance
+  tos_acceptance_ip: IP address from which ToS was accepted
+  This table serves as the core reference for all connected accounts on your platform and links to all other connected account tables via the account foreign key.
+
+
+

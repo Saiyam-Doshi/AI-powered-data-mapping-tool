@@ -1,0 +1,494 @@
+# =============================================================================
+# MAPPING PATTERNS: lending_loans
+# =============================================================================
+# Source: Stripe Connect (Capital)
+# Target: Aris VSaaS - lending_loans
+# Patterns: 47
+# Version: 2.1
+# =============================================================================
+
+target_table: lending_loans
+grain_type: dimension
+grain: "One row per unique loan"
+primary_source: balance_transactions (Capital-related)
+
+# ===========================================================================
+# CORE LOAN IDENTIFIERS
+# ===========================================================================
+loan_ids:
+
+  loan_id:
+    target: loan_id
+    classification: GRAIN_DIMENSION
+    source_table: balance_transactions
+    source_column: id
+    transformation: "CONCAT('LOAN-', id)"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Generate loan ID from Capital balance transaction ID"
+    note: "No direct Stripe loan ID - create from transaction"
+
+  loan_type:
+    target: loan_type
+    classification: GRAIN_DIMENSION
+    source_table: balance_transactions
+    source_column: type
+    transformation: "CASE WHEN type = 'capital_advance' THEN 'MCA' WHEN type = 'capital_loan' THEN 'LOAN' ELSE 'UNKNOWN' END"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Loan type from balance_transaction.type (capital_advance=MCA, capital_loan=LOAN)"
+
+  platform_id:
+    target: platform_id
+    classification: CONSTANT
+    transformation: "'PLATFORM-ID'"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Your Stripe platform account ID - constant per deployment"
+
+  client_id:
+    target: client_id
+    classification: GRAIN_DIMENSION
+    source_table: connected_accounts
+    source_column: id
+    transformation: "id"
+    join: "balance_transactions.source → connected_accounts.id"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Client ID from connected account receiving funding"
+
+# ===========================================================================
+# ENTITY NAMES (DENORMALIZED)
+# ===========================================================================
+entity_names:
+
+  platform_name:
+    target: platform_name
+    classification: CONSTANT
+    transformation: "'Your Platform Name'"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Your platform name - constant per deployment"
+
+  client_name:
+    target: client_name
+    classification: DENORMALIZED
+    source_table: connected_accounts
+    source_column: business_name
+    transformation: "business_name"
+    join: "balance_transactions.source → connected_accounts.id"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Client name from connected account"
+
+# ===========================================================================
+# LOCATION & CLASSIFICATION
+# ===========================================================================
+location_classification:
+
+  location_merchant_id:
+    target: location_merchant_id
+    classification: GRAIN_DIMENSION
+    transformation: "From your location mapping system"
+    confidence: 0.60
+    status: MAPPED
+    explanation: "Requires custom location mapping - not directly in Stripe"
+    default: "''"
+
+  location_name:
+    target: location_name
+    classification: DENORMALIZED
+    source_table: connected_account_terminal_locations
+    source_column: display_name
+    transformation: "display_name"
+    join: "Via location_merchant_id mapping"
+    confidence: 0.60
+    status: MAPPED
+    explanation: "Location name from terminal locations or custom mapping"
+    default: "''"
+
+  vertical:
+    target: vertical
+    classification: DENORMALIZED
+    source_table: connected_accounts
+    source_column: metadata
+    transformation: "JSON_EXTRACT(metadata, '$.vertical')"
+    join: "balance_transactions.source → connected_accounts.id"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Industry vertical from connected account metadata"
+    default: "''"
+
+  client_state:
+    target: client_state
+    classification: DENORMALIZED
+    source_table: connected_accounts
+    source_column: business_profile
+    transformation: "JSON_EXTRACT(business_profile, '$.support_address.state')"
+    join: "balance_transactions.source → connected_accounts.id"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Client state from business profile address"
+    default: "''"
+
+  client_region:
+    target: client_region
+    classification: DERIVED_POST_AGG
+    transformation: "Custom state-to-region mapping logic"
+    confidence: 0.70
+    status: MAPPED
+    explanation: "Derived from client_state using custom region mapping"
+    default: "''"
+
+# ===========================================================================
+# IMPORTANT DATES
+# ===========================================================================
+dates:
+
+  origination_date:
+    target: origination_date
+    classification: GRAIN_DIMENSION
+    source_table: webhook_events
+    transformation: "Capture from capital.financing_offer.accepted webhook"
+    confidence: 0.75
+    status: MAPPED
+    explanation: "When offer was accepted - capture from webhook event"
+    note: "Must capture via webhook - not queryable later"
+
+  funding_date:
+    target: funding_date
+    classification: GRAIN_DIMENSION
+    source_table: balance_transactions
+    source_column: created
+    transformation: "toDate(FROM_UNIXTIME(created)) WHERE type IN ('capital_advance', 'capital_loan')"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Date of Capital disbursement transaction"
+
+  first_payment_date:
+    target: first_payment_date
+    classification: DERIVED_POST_AGG
+    source_table: balance_transactions
+    transformation: "MIN(toDate(FROM_UNIXTIME(created))) WHERE type = 'capital_payment' AND loan_id = this.loan_id"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Date of first capital_payment transaction for this loan"
+
+  maturity_date:
+    target: maturity_date
+    classification: DERIVED_POST_AGG
+    transformation: "Estimate based on terms - not directly available from Stripe"
+    confidence: 0.50
+    status: MAPPED
+    explanation: "Not directly available - estimate based on loan terms"
+    note: "Store from offer acceptance or calculate"
+    default: "NULL"
+
+  paid_off_date:
+    target: paid_off_date
+    classification: DERIVED_POST_AGG
+    transformation: "Date when cumulative payments >= total_payback_amount"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Calculate when loan is fully repaid"
+    default: "NULL"
+
+  default_date:
+    target: default_date
+    classification: GRAIN_DIMENSION
+    transformation: "Track from Capital repayment issues"
+    confidence: 0.50
+    status: MAPPED
+    explanation: "Not directly in Stripe - track based on missed payments"
+    note: "Requires custom tracking logic"
+    default: "NULL"
+
+  charged_off_date:
+    target: charged_off_date
+    classification: GRAIN_DIMENSION
+    transformation: "Track from Capital repayment failure"
+    confidence: 0.50
+    status: MAPPED
+    explanation: "Not directly in Stripe - track based on default progression"
+    note: "Requires custom tracking logic"
+    default: "NULL"
+
+# ===========================================================================
+# LOAN TERMS
+# ===========================================================================
+terms:
+
+  repayment_type:
+    target: repayment_type
+    classification: CONSTANT
+    transformation: "'percentage_of_sales'"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Stripe Capital always uses percentage of daily sales"
+
+  term_length_days:
+    target: term_length_days
+    classification: GRAIN_DIMENSION
+    transformation: "Store from offer acceptance"
+    confidence: 0.50
+    status: MAPPED
+    explanation: "Not directly available - capture when offer accepted"
+    note: "Must store from original offer"
+    default: "NULL"
+
+  estimated_term_months:
+    target: estimated_term_months
+    classification: DERIVED_POST_AGG
+    transformation: "term_length_days / 30 OR estimate 12-18 months typical"
+    confidence: 0.50
+    status: MAPPED
+    explanation: "Calculated from term_length_days or industry estimate"
+    default: "NULL"
+
+  repayment_percentage:
+    target: repayment_percentage
+    classification: GRAIN_DIMENSION
+    transformation: "Store from offer acceptance"
+    confidence: 0.50
+    status: MAPPED
+    explanation: "Not exposed via API - save when merchant accepts offer"
+    note: "Critical: capture during offer acceptance"
+    default: "NULL"
+
+  factor_rate:
+    target: factor_rate
+    classification: DERIVED_POST_AGG
+    transformation: "total_payback_amount / principal_amount"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Calculate from principal and total payback amount"
+
+  interest_rate_apr:
+    target: interest_rate_apr
+    classification: CONSTANT
+    transformation: "NULL"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Not applicable - MCAs don't use APR"
+    default: "NULL"
+
+# ===========================================================================
+# STATUS TRACKING
+# ===========================================================================
+status:
+
+  loan_status:
+    target: loan_status
+    classification: DERIVED_POST_AGG
+    transformation: "CASE WHEN paid_off_date IS NOT NULL THEN 'paid_off' WHEN is_defaulted = 1 THEN 'defaulted' WHEN days_past_due > 0 THEN 'delinquent' ELSE 'active' END"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Derive status from payment progression and dates"
+
+  days_outstanding:
+    target: days_outstanding
+    classification: DERIVED_POST_AGG
+    transformation: "DATEDIFF(CURRENT_DATE, funding_date)"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Days since loan was funded"
+
+  days_past_due:
+    target: days_past_due
+    classification: DERIVED_POST_AGG
+    transformation: "Calculate based on expected vs actual repayment schedule"
+    confidence: 0.70
+    status: MAPPED
+    explanation: "Requires custom repayment schedule tracking"
+    default: "0"
+
+  is_first_loan:
+    target: is_first_loan
+    classification: DERIVED_POST_AGG
+    transformation: "CASE WHEN NOT EXISTS (SELECT 1 FROM lending_loans WHERE client_id = this.client_id AND funding_date < this.funding_date) THEN 1 ELSE 0 END"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Check for previous loans to this merchant"
+
+  is_renewal:
+    target: is_renewal
+    classification: DERIVED_POST_AGG
+    transformation: "CASE WHEN EXISTS (SELECT 1 FROM lending_loans WHERE client_id = this.client_id AND paid_off_date BETWEEN DATE_SUB(this.funding_date, INTERVAL 60 DAY) AND this.funding_date) THEN 1 ELSE 0 END"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Check if originated within 60 days of previous loan completion"
+
+  is_defaulted:
+    target: is_defaulted
+    classification: DERIVED_POST_AGG
+    transformation: "CASE WHEN default_date IS NOT NULL THEN 1 ELSE 0 END"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Flag based on default_date presence"
+    default: "0"
+
+  is_performing:
+    target: is_performing
+    classification: DERIVED_POST_AGG
+    transformation: "CASE WHEN is_defaulted = 0 AND days_past_due <= 30 THEN 1 ELSE 0 END"
+    confidence: 0.85
+    status: MAPPED
+    explanation: "Loan is performing if not defaulted and not significantly past due"
+    default: "1"
+
+# ===========================================================================
+# FINANCIAL DETAILS
+# ===========================================================================
+financial:
+
+  principal_amount:
+    target: principal_amount
+    classification: GRAIN_MEASURE
+    source_table: balance_transactions
+    source_column: amount
+    transformation: "ABS(amount) / 100.0 WHERE type IN ('capital_advance', 'capital_loan')"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Original disbursement amount from Capital transaction"
+
+  total_payback_amount:
+    target: total_payback_amount
+    classification: GRAIN_DIMENSION
+    transformation: "Store from offer acceptance"
+    confidence: 0.50
+    status: MAPPED
+    explanation: "Not directly available - must store from offer acceptance"
+    note: "Critical: capture during offer acceptance"
+    default: "NULL"
+
+  current_balance_remaining:
+    target: current_balance_remaining
+    classification: DERIVED_POST_AGG
+    transformation: "total_payback_amount - total_paid_to_date"
+    confidence: 0.90
+    status: MAPPED
+    explanation: "Calculate remaining balance from payments"
+
+  total_paid_to_date:
+    target: total_paid_to_date
+    classification: GRAIN_MEASURE
+    source_table: balance_transactions
+    transformation: "SUM(ABS(amount)) / 100.0 WHERE type = 'capital_payment' AND loan_id = this.loan_id"
+    confidence: 0.95
+    status: MAPPED
+    explanation: "Sum of all capital_payment transactions for this loan"
+
+  daily_ach_amount:
+    target: daily_ach_amount
+    classification: CONSTANT
+    transformation: "NULL"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "Not applicable - Stripe Capital uses percentage-based repayment, not fixed ACH"
+    default: "NULL"
+
+# ===========================================================================
+# REVENUE & FEES
+# ===========================================================================
+revenue:
+
+  origination_fee:
+    target: origination_fee
+    classification: GRAIN_DIMENSION
+    transformation: "Store from your loan terms configuration"
+    confidence: 0.50
+    status: MAPPED
+    explanation: "Not exposed by Stripe - include in your loan terms"
+    default: "0"
+
+  total_principal_paid:
+    target: total_principal_paid
+    classification: DERIVED_POST_AGG
+    transformation: "Calculate principal portion of payments based on factor rate"
+    confidence: 0.75
+    status: MAPPED
+    explanation: "Requires calculation based on payment allocation"
+
+  total_interest_paid:
+    target: total_interest_paid
+    classification: DERIVED_POST_AGG
+    transformation: "total_paid_to_date - total_principal_paid"
+    confidence: 0.80
+    status: MAPPED
+    explanation: "Fee portion = total payments minus principal portion"
+
+  gross_revenue:
+    target: gross_revenue
+    classification: DERIVED_POST_AGG
+    transformation: "Calculate based on your revenue share agreement"
+    confidence: 0.60
+    status: MAPPED
+    explanation: "Platform revenue share - implementation specific"
+    default: "0"
+
+  net_revenue:
+    target: net_revenue
+    classification: DERIVED_POST_AGG
+    transformation: "gross_revenue minus costs"
+    confidence: 0.60
+    status: MAPPED
+    explanation: "Net after costs - implementation specific"
+    default: "0"
+
+# ===========================================================================
+# RISK INFORMATION
+# ===========================================================================
+risk:
+
+  underwriting_score:
+    target: underwriting_score
+    classification: GRAIN_DIMENSION
+    confidence: 0.00
+    status: UNMAPPED
+    explanation: "UNMAPPED: Not provided by Stripe - internal Stripe Capital data"
+    default: "NULL"
+
+  risk_tier:
+    target: risk_tier
+    classification: GRAIN_DIMENSION
+    confidence: 0.00
+    status: UNMAPPED
+    explanation: "UNMAPPED: Not provided by Stripe - internal risk assessment"
+    default: "''"
+
+  default_probability:
+    target: default_probability
+    classification: GRAIN_DIMENSION
+    confidence: 0.00
+    status: UNMAPPED
+    explanation: "UNMAPPED: Not provided by Stripe - would need external model"
+    default: "NULL"
+
+  client_credit_score:
+    target: client_credit_score
+    classification: GRAIN_DIMENSION
+    confidence: 0.00
+    status: UNMAPPED
+    explanation: "UNMAPPED: Not provided by Stripe - requires credit bureau integration"
+    default: "NULL"
+
+# ===========================================================================
+# RECORD MANAGEMENT (METADATA)
+# ===========================================================================
+record_metadata:
+
+  created_at:
+    target: created_at
+    classification: METADATA
+    transformation: "now()"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "ETL record creation timestamp"
+
+  updated_at:
+    target: updated_at
+    classification: METADATA
+    transformation: "now()"
+    confidence: 1.00
+    status: MAPPED
+    explanation: "ETL record update timestamp"
